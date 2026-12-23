@@ -116,6 +116,13 @@ inputs:
     description: Newline-separated "src:dest" pairs copied into the guest before `run`
     required: false
     default: ""
+  copy-back:
+    description: >
+      One "guest-directory:workspace-directory" pair, copied out of the guest
+      after `run`, whether it passed or not. Advisory: a directory that is not
+      there is a warning. Empty (the default) copies nothing.
+    required: false
+    default: ""
   run:
     description: Shell script executed as root inside the guest
     required: true
@@ -438,6 +445,19 @@ runs:
         # otherwise burn the whole job budget and be killed by GitHub, which is
         # the least legible way to find out.
         timeout "${GUEST_TIMEOUT}" $SSH_CMD root@127.0.0.1 'sh -e /tmp/guest.sh'
+
+    - name: Copy files back from the guest
+      if: always() && inputs.copy-back != ''
+      continue-on-error: true
+      shell: bash
+      env:
+        COPY_BACK: ${{ inputs.copy-back }}
+      run: |
+        cd "$VMDIR"
+        dst="$GITHUB_WORKSPACE/${COPY_BACK#*:}"
+        mkdir -p "$dst"
+        timeout 120 $SSH_CMD root@127.0.0.1 "cd '${COPY_BACK%%:*}' && tar cf - ." < /dev/null | tar -xf - -C "$dst" \
+          || echo "::warning::copy-back: nothing came back from ${COPY_BACK%%:*}"
 
     - name: Tear the guest down
       if: always()

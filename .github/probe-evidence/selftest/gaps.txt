@@ -1,0 +1,39 @@
+# What a system's base cannot say, by leg (a glob) and section, with the reason.
+# check.py fails on a section that says nothing usable and is not here, and on
+# one listed here that does say something, unless its name starts with `?`:
+# that one depends on the host the runner was given.
+#
+# leg  section  why
+
+# Virtual machines and containers: the hypervisor shows no such hardware.
+selftest-linux-*              cpu.throttle            no thermal throttle counters in a virtual CPU
+selftest-linux-*              power                   no power supply in /sys/class/power_supply
+selftest-freebsd-*-amd64      sensors                 no temperature or fan sysctl in the guest
+selftest-windows-*            sensors                 the hosted runner has no thermal zone
+selftest-windows-*            sensors.fans            the hosted runner has no fan in WMI
+
+# Kernel features these images leave off.
+selftest-linux-13-amd64       disk.raid               md is not loaded
+selftest-linux-13-amd64       network.conntrack       conntrack is not loaded
+selftest-linux-3.23-amd64     network.conntrack       conntrack is not loaded
+selftest-linux-rocky-amd64    network.conntrack       conntrack is not loaded
+selftest-linux-3.23-amd64     pressure                PSI is off in this kernel's command line
+selftest-linux-rocky-amd64    pressure                PSI is off in this kernel's command line
+selftest-linux-3.23-amd64     limits.cgroup           no cgroup is mounted
+
+# Containers: Docker masks it, or there is none.
+selftest-linux-*-container-*  interrupts              Docker masks /proc/interrupts
+selftest-linux-*-container-*  network.socket.owners   nothing in the container holds a socket
+selftest-linux-*-container-*  ?pci                    a host without a passed-through network card has no PCI device
+selftest-linux-*-container-arm64  cpu.frequency      an arm64 cloud host states no frequency
+selftest-linux-scratch-container-*  ?probe.user      busybox alone changes no user: su needs /etc/passwd
+selftest-linux-debian-container-*  clock.sync         the image has no timedatectl, chronyc or adjtimex
+
+selftest-macos-15             cpu.percore             a virtual Apple CPU has no power manager to sample
+
+# BSD, Solaris.
+selftest-openbsd-*            limits.quota            no filesystem has quotas on
+selftest-netbsd-*             limits.quota            no filesystem has quotas on
+selftest-solaris-*            power                   no acpi_drv kstat without a battery device
+selftest-openbsd-*-arm64      cpu.frequency           the emulated CPU states no speed
+selftest-openbsd-*-arm64      sensors                 the emulated machine has no sensor

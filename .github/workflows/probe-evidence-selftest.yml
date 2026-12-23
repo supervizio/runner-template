@@ -1,0 +1,224 @@
+# Runs .github/probe-evidence on every kind of system e2e.yml records, with a
+# stand-in for the agent's binary, and judges what came back: each section says
+# something, or is listed as a known gap of that system (selftest/gaps.txt).
+#
+# e2e.yml's own legs cannot run from a branch (their environment is main-only),
+# so this is what shows, before a merge, that a command exists on a system and
+# that the files reach the runner. It says nothing about the agent: no product
+# file is here. The guest releases and action pins are e2e.yml's; move them
+# together.
+name: Probe evidence self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-evidence-selftest.yml'
+      - '.github/probe-evidence/**'
+      - '.github/actions/probe-evidence/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-evidence-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guest:
+    name: ${{ matrix.guest }} ${{ matrix.arch }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        guest: [freebsd 15.1, freebsd 14.5, netbsd 10.1, openbsd 7.3, openbsd 7.4, openbsd 7.5, openbsd 7.6, openbsd 7.7, openbsd 7.8, openbsd 7.9, openbsd 8.0, omnios r151054, solaris 11.4, debian 13, alpine 3.23]
+        arch: [x86_64]
+        # Emulated: the slowest cases, and both ends of OpenBSD's range.
+        include:
+          - { guest: freebsd 15.1, arch: aarch64 }
+          - { guest: netbsd 10.1, arch: aarch64 }
+          - { guest: openbsd 7.3, arch: aarch64 }
+          - { guest: openbsd 8.0, arch: aarch64 }
+    steps:
+      # Under the same path as in e2e.yml's legs.
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .probe-evidence
+          sparse-checkout: |
+            .github/probe-evidence
+            .github/actions
+          persist-credentials: false
+
+      - name: Build the stand-in for this guest
+        id: guest
+        env:
+          GUEST: ${{ matrix.guest }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          os="${GUEST% *}"
+          case "$os" in omnios) goos=illumos ;; debian | alpine) goos=linux ;; *) goos="$os" ;; esac
+          case "$ARCH" in aarch64) goarch=arm64 ;; *) goarch=amd64 ;; esac
+          (cd .probe-evidence/.github/probe-evidence/selftest/standin && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -o "$GITHUB_WORKSPACE/bin/supervizio" .)
+          {
+            echo "os=$os"
+            echo "release=${GUEST#* }"
+            echo "leg=selftest-$goos-${GUEST#* }-$goarch"
+          } >> "$GITHUB_OUTPUT"
+
+      # `uses:` takes no expression, hence one step per system with one script.
+      - if: steps.guest.outputs.os == 'freebsd'
+        uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with: &record
+          usesh: true
+          release: ${{ steps.guest.outputs.release }}
+          arch: ${{ matrix.arch }}
+          copyback: false
+          run: &run |
+            set -e
+            mkdir -p /usr/local/bin
+            cp bin/supervizio /usr/local/bin/supervizio
+            chmod 755 /usr/local/bin/supervizio
+            PE_SLOW=${{ matrix.arch == 'aarch64' && '1' || '0' }} sh .probe-evidence/.github/probe-evidence/record.sh \
+              /usr/local/bin/supervizio .probe-evidence/out '${{ steps.guest.outputs.leg }}'
+      - if: steps.guest.outputs.os == 'netbsd'
+        uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
+        with: *record
+      - if: steps.guest.outputs.os == 'openbsd'
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with: *record
+      - if: steps.guest.outputs.os == 'omnios'
+        uses: vmactions/omnios-vm@9576f0b6d15e7696548409baa533bc0a339caf42 # v1.3.7
+        with: &plain
+          release: ${{ steps.guest.outputs.release }}
+          copyback: false
+          run: *run
+      - if: steps.guest.outputs.os == 'solaris'
+        uses: vmactions/solaris-vm@87d3c436511cef802cd1637f86f73b1a97715c8c # v1.4.1
+        with: *plain
+      - if: steps.guest.outputs.os == 'debian'
+        uses: vmactions/debian-vm@626b64f9a6be64bbeaf3850f8bac2532d4e77db4 # v1.0.1
+        with: *plain
+      - if: steps.guest.outputs.os == 'alpine'
+        uses: vmactions/alpine-vm@bbc5d76bdbe2d3497bdd8c6c7f09c94aa01c785e # v1.0.2
+        with: *plain
+
+      - name: Collect
+        uses: ./.probe-evidence/.github/actions/probe-evidence
+        with:
+          leg: ${{ steps.guest.outputs.leg }}
+          guest: ${{ steps.guest.outputs.os }}
+
+      - &judge
+        name: Judge what the artifact holds
+        shell: bash
+        env:
+          LEG: ${{ steps.guest.outputs.leg }}
+        run: python3 -I .probe-evidence/.github/probe-evidence/selftest/check.py "${RUNNER_TEMP//\\//}/probe-doc" "$LEG"
+
+  # The guests of the qemu-vm action, whose files come back through copy-back.
+  qemu-vm:
+    name: qemu-vm rocky
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *checkout
+      - name: Build the stand-in and resolve the image
+        id: guest
+        run: |
+          set -euo pipefail
+          (cd .github/probe-evidence/selftest/standin && CGO_ENABLED=0 go build -o "$GITHUB_WORKSPACE/bin/supervizio" .)
+          dir=https://dl.rockylinux.org/pub/rocky/10/images/x86_64
+          name=$(.github/actions/qemu-vm/resolve-image.sh listing "$dir" 'Rocky-10-GenericCloud-Base-10\.[0-9]+-[0-9]{8}\.[0-9]+\.x86_64\.qcow2')
+          { echo "url=$dir/$name"; echo "leg=selftest-linux-rocky-amd64"; } >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/qemu-vm
+        with:
+          image-url: ${{ steps.guest.outputs.url }}
+          image-checksum-url: ${{ steps.guest.outputs.url }}.CHECKSUM
+          image-signature-url: ${{ steps.guest.outputs.url }}.CHECKSUM.asc
+          image-signing-key: .github/keys/rocky-linux-10-release-key.asc
+          image-signing-fingerprint: FC226859C0860BF0DDB95B085B106C736FEDFC85
+          files: |
+            bin/supervizio:/usr/local/bin/supervizio
+            .github/probe-evidence/record.sh:/root/probe-record.sh
+          copy-back: /root/probe-evidence:.probe-evidence/out
+          run: sh /root/probe-record.sh /usr/local/bin/supervizio /root/probe-evidence selftest-linux-rocky-amd64
+      - name: Collect
+        uses: ./.github/actions/probe-evidence
+        with:
+          leg: ${{ steps.guest.outputs.leg }}
+      - *judge
+
+  container:
+    name: ${{ matrix.image }} container ${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian, alpine, scratch]
+        arch: [amd64, arm64]
+    steps:
+      - *checkout
+      - name: Record in a container
+        id: guest
+        env:
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          leg="selftest-linux-$IMAGE-container-$ARCH"
+          echo "leg=$leg" >> "$GITHUB_OUTPUT"
+          mkdir -p ctx
+          (cd .probe-evidence/.github/probe-evidence/selftest/standin && CGO_ENABLED=0 go build -o "$GITHUB_WORKSPACE/ctx/supervizio" .)
+          base="$IMAGE"
+          [ "$IMAGE" = scratch ] || base="$IMAGE:latest"
+          printf 'FROM %s\nCOPY supervizio /usr/local/bin/supervizio\nENTRYPOINT ["/usr/local/bin/supervizio", "--version"]\n' "$base" > ctx/Dockerfile
+          docker build -q -t "standin:$IMAGE" ctx
+          file -L "$(command -v busybox)"
+          .probe-evidence/.github/probe-evidence/in-image.sh "standin:$IMAGE" /usr/local/bin/supervizio .probe-evidence/out "$leg"
+      - name: Collect
+        uses: ./.probe-evidence/.github/actions/probe-evidence
+        with:
+          leg: ${{ steps.guest.outputs.leg }}
+      - *judge
+
+  hosted:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    steps:
+      - *checkout
+      # The macOS images carry no Go.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Build the stand-in
+        id: guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=supervizio; [ "$RUNNER_OS" != Windows ] || exe=supervizio.exe
+          (cd .probe-evidence/.github/probe-evidence/selftest/standin && CGO_ENABLED=0 go build -o "../../../../../bin/$exe" .)
+          echo "leg=selftest-${{ matrix.os }}" >> "$GITHUB_OUTPUT"
+      - name: Record on macOS
+        if: runner.os == 'macOS'
+        run: sh .probe-evidence/.github/probe-evidence/record.sh bin/supervizio .probe-evidence/out '${{ steps.guest.outputs.leg }}'
+      - name: Record on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .probe-evidence/.github/probe-evidence/record.ps1 -Bin bin/supervizio.exe -Out .probe-evidence/out -Leg '${{ steps.guest.outputs.leg }}'
+      - name: Collect
+        uses: ./.probe-evidence/.github/actions/probe-evidence
+        with:
+          leg: ${{ steps.guest.outputs.leg }}
+      - *judge
