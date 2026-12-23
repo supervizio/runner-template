@@ -17,7 +17,8 @@ What it asserts, in order:
    seconds later (`running`): a supervisor that exits at startup is `online`
    for an instant, its zombie listed as `<defunct>` by `svcs -p` — which is
    how a startup refusal once passed this step.
-2. `validate-probe.sh`, then `validate-detection.sh` against agent's
+2. In the merge lane, `../probe-evidence` records the probe and the system
+   (advisory). Then `validate-probe.sh`, and `validate-detection.sh` against agent's
    `e2e/expected-matrix.json` column (`SVZ_KEY`: `omnios-amd64`,
    `solaris-amd64`).
 3. An SMF cycle: `svcadm disable -s` stops it, `svcadm enable -s` brings it

@@ -43,6 +43,7 @@ PRODUCT = {
     ".github/workflows/validate-release.yml",
     ".github/actions/release-candidate/action.yml",
     ".github/actions/qemu-vm/action.yml",
+    ".github/actions/probe-evidence/action.yml",
 }
 
 NOT_PRODUCT = {

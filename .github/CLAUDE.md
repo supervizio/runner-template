@@ -14,12 +14,14 @@ GitHub-specific configurations: workflows, templates, and instructions.
 │   ├── qemu-vm/        # Throwaway QEMU+KVM guest on a hosted runner
 │   │   ├── action.yml        # image verified by pinned hash, signed checksum or signed image
 │   │   └── resolve-image.sh  # finds the build an upstream publishes now (openSUSE, Rocky, Arch)
+│   ├── probe-evidence/ # collects and uploads what ../probe-evidence recorded in a leg
 │   └── release-candidate/  # e2e.yml release mode: pull a candidate's files by digest, place them
 ├── keys/               # PUBLIC OpenPGP keys qemu-vm verifies upstream images with (keys/CLAUDE.md)
 ├── nixos-leg/flake.nix # the NixOS system e2e.yml's nixos-nix legs boot (supervizio's flake, overridden)
 ├── scripts/e2e_families.py # e2e.yml resolve (merge lane): which families the agent run built; the rest are not-built
 ├── scripts/check_run_retention.py # one-day uploads, no product bytes in the Actions cache (root CLAUDE.md, "Product runs")
 ├── bsd-leg/            # what e2e.yml's BSD legs run in the guest (record the probe) and on the runner (judge it)
+├── probe-evidence/     # merge lane: records the probe beside the system's own numbers (probe-evidence/CLAUDE.md)
 ├── solarish-leg/in-guest.sh # what e2e.yml's illumos and Solaris legs run in their guest
 ├── instructions/       # AI instructions (gitignored)
 ├── dependabot.yml      # Dependency updates

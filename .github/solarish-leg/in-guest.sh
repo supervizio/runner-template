@@ -95,6 +95,10 @@ sh "$WS/setup/install.sh" || { echo "::error::install.sh (binary) failed"; exit 
 running || exit 1
 echo "OK: SMF runs supervizio"
 
+# Advisory, and absent in release mode: .github/probe-evidence/CLAUDE.md.
+[ ! -d "$WS/.probe-evidence" ] \
+  || sh "$WS/.probe-evidence/.github/probe-evidence/record.sh" "$BIN" "$WS/.probe-evidence/out" "$SVZ_OS-amd64" || true
+
 echo "=== Validate probe"
 sh "$WS/e2e/validate-probe.sh" "$BIN" || { echo "::error::validate-probe.sh failed"; exit 1; }
 
