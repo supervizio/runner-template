@@ -1,0 +1,61 @@
+name: Probe evidence
+description: >-
+  Brings a leg's probe recording back, checks it and uploads it as
+  probe-doc-<leg>. Advisory: never fails.
+
+# The recorders, the layout of the artifact and what may be in it:
+# .github/probe-evidence/CLAUDE.md.
+
+inputs:
+  leg:
+    description: The leg's name, also the artifact's
+    required: true
+  directory:
+    description: Where the recording is, on the runner and in the guest alike
+    required: false
+    default: .probe-evidence/out
+  guest:
+    description: >-
+      The ssh alias of a vmactions guest that still holds the recording
+      (freebsd, omnios, debian...). Empty when the files are on the runner.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # vmactions leaves the guest up and its alias in ~/.ssh/config until the job
+    # ends, so this works after a leg that failed, and needs no copyback.
+    - name: Bring the recording back from the guest
+      if: inputs.guest != ''
+      continue-on-error: true
+      shell: bash
+      env:
+        GUEST: ${{ inputs.guest }}
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        mkdir -p "$DIRECTORY"
+        # shellcheck disable=SC2029 # the runner's path, expanded on purpose
+        timeout 120 ssh "$GUEST" "cd '$GITHUB_WORKSPACE/$DIRECTORY' && tar cf - ." < /dev/null \
+          | tar -xf - -C "$DIRECTORY" \
+          || echo "::warning::probe evidence: nothing came back from the $GUEST guest"
+
+    - name: Check what may be uploaded
+      id: stage
+      continue-on-error: true
+      shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        echo "path=${RUNNER_TEMP//\\//}/probe-doc" >> "$GITHUB_OUTPUT"
+        bash "${GITHUB_ACTION_PATH//\\//}/../../probe-evidence/collect.sh" "$DIRECTORY" "${RUNNER_TEMP//\\//}/probe-doc"
+
+    - name: Upload the recording
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: probe-doc-${{ inputs.leg }}
+        path: ${{ steps.stage.outputs.path }}
+        retention-days: 1
+        if-no-files-found: ignore
+        overwrite: true

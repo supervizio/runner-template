@@ -1,0 +1,5 @@
+# What a system's base cannot say, by leg (a glob) and section, with the reason.
+# check.py fails on a section that says nothing usable and is not here, and on
+# one listed here that does say something.
+#
+# leg  section  why
