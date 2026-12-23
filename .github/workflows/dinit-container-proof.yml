@@ -134,8 +134,10 @@ jobs:
           docker exec dinit-proof sh -c 'mkdir -p /etc/dinit.d && printf "type = process\ncommand = /usr/bin/sleep 600\nsmooth-recovery = true\n" > /etc/dinit.d/proofsvc'
           docker exec dinit-proof cat /etc/dinit.d/proofsvc
           docker exec dinit-proof /usr/bin/dinitctl start proofsvc
-          docker exec dinit-proof /usr/bin/dinitctl status proofsvc
-          docker exec dinit-proof /usr/bin/dinitctl status proofsvc | grep -qi 'started' || {
+          # Read whole, then searched, so pipefail cannot fail a match.
+          state="$(docker exec dinit-proof /usr/bin/dinitctl status proofsvc)"
+          printf '%s\n' "$state"
+          grep -qi 'started' <<<"$state" || {
             echo "::error::service did not reach STARTED"; exit 1; }
           docker exec dinit-proof /usr/bin/dinitctl stop proofsvc
           echo "OK: dinit supervises a service dropped in /etc/dinit.d, with no VM"

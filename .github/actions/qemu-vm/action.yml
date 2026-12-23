@@ -217,7 +217,7 @@ runs:
           status=$(gpgv --status-fd 1 --keyring ./keyring.gpg signature "$1" 2>gpgv.err) || {
             cat gpgv.err >&2
             echo "::error::the $2 does not carry a valid signature from $IMAGE_SIGNING_KEY" >&2; exit 1; }
-          signer=$(printf '%s\n' "$status" | awk '$2 == "VALIDSIG" { print $NF; exit }')
+          signer=$(awk '$2 == "VALIDSIG" { print $NF; exit }' <<<"$status")
           [ "$signer" = "$IMAGE_SIGNING_FPR" ] || {
             echo "::error::$2 signed by '${signer:-nobody}', expected $IMAGE_SIGNING_FPR" >&2; exit 1; }
         }

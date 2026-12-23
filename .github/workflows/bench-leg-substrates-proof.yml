@@ -119,8 +119,10 @@ jobs:
           docker exec artix-proof pacman -Qo /etc/dinit.d/proofsvc
           echo "=== dinit starts what pacman installed ==="
           docker exec artix-proof dinitctl start proofsvc
-          docker exec artix-proof dinitctl status proofsvc
-          docker exec artix-proof dinitctl status proofsvc | grep -qi started || {
+          # Read whole, then searched, so pipefail cannot fail a match.
+          state="$(docker exec artix-proof dinitctl status proofsvc)"
+          printf '%s\n' "$state"
+          grep -qi started <<<"$state" || {
             echo "::error::the pacman-installed service did not reach STARTED"; exit 1; }
           echo "OK: pacman and dinit, together, with no VM"
 

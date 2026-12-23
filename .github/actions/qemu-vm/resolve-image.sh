@@ -45,8 +45,10 @@ case "$mode" in
     ext=${arg##*.} stem=${arg%.*}
     # -I without -L: the header rides on the redirect MirrorCache itself sends,
     # not on whatever the mirror answers.
-    ver=$(curl -fsSI --retry 5 --retry-all-errors --max-time 60 "$dir/$arg" \
-      | tr -d '\r' | awk -F': *' 'tolower($1) == "x-media-version" { print $2; exit }')
+    # Read whole, then searched: awk leaves at its match, and pipefail would
+    # fail the script if curl or a filter were still writing.
+    headers=$(curl -fsSI --retry 5 --retry-all-errors --max-time 60 "$dir/$arg")
+    ver=$(awk -F': *' '{ sub(/\r$/, "") } tolower($1) == "x-media-version" { print $2; exit }' <<<"$headers")
     if [ -z "$ver" ]; then
       # A fallback, so a 404 here is an answer, not something to retry.
       ver=$(curl -fsSL --retry 3 --max-time 60 "$dir/$arg.meta4" 2>/dev/null \
