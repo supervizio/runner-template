@@ -26,3 +26,10 @@ selftest-linux-*-container-*  interrupts              Docker masks /proc/interru
 selftest-linux-*-container-*  network.socket.owners   nothing in the container holds a socket
 selftest-linux-*-container-*  ?pci                    a host without a passed-through network card has no PCI device
 selftest-linux-*-container-arm64  cpu.frequency      an arm64 cloud host states no frequency
+selftest-linux-scratch-container-*  ?probe.user      busybox alone changes no user: su needs /etc/passwd
+selftest-linux-debian-container-*  clock.sync         the image has no timedatectl, chronyc or adjtimex
+
+# BSD, Solaris.
+selftest-openbsd-*            limits.quota            no filesystem has quotas on
+selftest-netbsd-*             limits.quota            no filesystem has quotas on
+selftest-solaris-*            power                   no acpi_drv kstat without a battery device

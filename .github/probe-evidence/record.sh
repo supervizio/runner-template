@@ -306,16 +306,16 @@ openbsd() {
   cat <<'EOF'
 =os.release | uname -a; sysctl kern.version kern.osrelease kern.hostname
 =cpu.info | sysctl hw.model hw.machine hw.ncpu hw.ncpufound hw.ncpuonline hw.byteorder
-cpu.frequency | sysctl hw.cpuspeed hw.setperf
+cpu.frequency | sysctl hw.cpuspeed
 cpu.times | sysctl kern.cp_time kern.clockrate
-cpu.times.percore | sysctl kern.cp_time2 || systat -b cpu
+cpu.percore | systat -b cpu
 load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime
 =memory.physical | sysctl hw.physmem hw.usermem hw.pagesize
 memory.counters | vmstat -s
 memory.summary | vmstat; top -b -n 1
-memory.bufcache | systat -b bufcache
+memory.uvm | systat -b uvm
 swap | swapctl -l -k
 interrupts | vmstat -i
 filesystems.mounts | mount -v
@@ -342,7 +342,7 @@ limits.shell | ulimit -a
 limits.quota | repquota -a
 sensors | sysctl hw.sensors
 power | apm -v; sysctl hw.power
-users | who; w -n
+users | who; echo "logged in: $(who | wc -l)"; w
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
 clock.sync | ntpctl -s all; sysctl kern.timecounter
 =virtualisation | sysctl hw.vendor hw.product; dmesg | grep -E -i 'pvbus|virtio|qemu' | head -20
@@ -364,8 +364,9 @@ netbsd() {
 =os.release | uname -a; sysctl kern.version kern.osrelease kern.hostname
 =cpu.info | sysctl hw.model hw.machine hw.machine_arch hw.ncpu hw.ncpuonline; sysctl machdep.cpu_brand; cpuctl list
 =cpu.identify | cpuctl identify 0
-cpu.frequency | sysctl machdep.tsc_freq machdep.cpu machdep.frequency
+cpu.frequency | sysctl machdep | grep -i freq
 cpu.times | sysctl kern.cp_time kern.clockrate
+cpu.percore | top -b -1 | head -14
 load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime
@@ -392,7 +393,7 @@ network.socket.owners | sockstat -n
 network.routes | netstat -r -n
 network.neighbours | arp -a -n; ndp -a -n
 =network.forwarding | sysctl net.inet.ip.forwarding net.inet6.ip6.forwarding net.inet.ip.ttl net.inet6.ip6.hlim
-process.list | ps -axww -o pid,ppid,pgid,uid,user,state,nlwp,pri,nice,time,etime,vsz,rss,tsiz,dsiz,ssiz,majflt,minflt,nvcsw,nivcsw,inblk,oublk,command
+process.list | ps -axww -o pid,ppid,pgid,uid,user,state,nlwp,pri,nice,time,etime,vsz,rss,tsiz,majflt,minflt,nvcsw,nivcsw,inblk,oublk,command
 process.threads | ps -axsww -o pid,lid,lstate,ltime,comm
 process.descriptors | fstat | awk 'NR > 1 && $4 ~ /^[0-9]/ { n[$3]++ } END { for (p in n) print p, n[p] }'
 limits.kernel | sysctl kern.maxproc kern.maxfiles kern.maxvnodes kern.maxlwp kern.somaxkva
@@ -403,7 +404,7 @@ power | envstat -d acpibat0; envstat -d acpiacad0
 users | who -a; w -n
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
 clock.sync | ntptime; sysctl kern.timecounter
-=virtualisation | sysctl machdep.dmi machdep.hypervisor machdep.hv_vendor; dmesg | grep -E -i 'virtio|qemu|hypervisor' | head -20
+=virtualisation | sysctl machdep | grep -E 'dmi|hypervisor|cpu_brand'; dmesg | grep -E -i 'virtio|qemu|hypervisor' | head -20
 ipc | ipcs -a; sysctl kern.ipc
 =pci | pcictl pci0 list
 =services | sysctl init.root; ls /var/run
@@ -411,7 +412,7 @@ EOF
 }
 netbsd_detail() {
   cat <<'EOF'
-process.detail.ps | ps -ww -o pid,ppid,uid,state,nlwp,pri,nice,time,etime,vsz,rss,tsiz,dsiz,ssiz,majflt,minflt,nvcsw,nivcsw,inblk,oublk,command -p @PID@
+process.detail.ps | ps -ww -o pid,ppid,uid,state,nlwp,pri,nice,time,etime,vsz,rss,tsiz,majflt,minflt,nvcsw,nivcsw,inblk,oublk,command -p @PID@
 process.detail.threads | ps -s -ww -o pid,lid,lstate,ltime,comm -p @PID@
 process.detail.descriptors | fstat -p @PID@
 process.detail.limits | sysctl proc.@PID@
@@ -424,6 +425,8 @@ darwin() {
 =cpu.info | sysctl machdep.cpu hw.ncpu hw.physicalcpu hw.logicalcpu hw.activecpu hw.packages hw.cputype hw.cpusubtype; sysctl hw.perflevel0 hw.nperflevels
 =cpu.frequency | sysctl hw.cpufrequency hw.cpufrequency_max hw.tbfrequency kern.clockrate; ioreg -r -d 1 -n cpu0 -w 0 | grep -i freq
 cpu.usage | top -l 2 -n 0 -s 1
+cpu.percore | sudo -n powermetrics -n 1 -i 1000 -s cpu_power
+interrupts | sudo -n powermetrics -n 1 -i 1000 -s interrupts
 load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime
@@ -521,8 +524,8 @@ sensors | /usr/lib/fm/fmd/fmtopo -V '*sensor=*'; prtpicl -c temperature-sensor
 power | kstat -p -m acpi_drv
 users | who -a; w
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
-clock.sync | ntpq -p -n; svcs -H network/ntp
-=virtualisation | zonename; virtinfo; smbios -t 1; isainfo -x
+clock.sync | if command -v ntpq; then ntpq -p -n; fi; if command -v chronyc; then chronyc -n tracking; fi; svcs -H -a | grep -E 'ntp|chrony|ptp' || echo 'no time service in svcs -a'
+=virtualisation | zonename; if command -v virtinfo; then virtinfo; fi; smbios -t 1; isainfo -x
 ipc | ipcs -a
 =pci | prtconf -d | grep -E 'pci[0-9a-f]*,'
 zfs.arc | kstat -p zfs:0:arcstats
@@ -550,20 +553,22 @@ case "$os" in
   *)       sys=sunos   sample='ps -o pid,ppid,uid,s,nlwp,time,vsz,rss,args -p @PID@' ;;
 esac
 
-# "pid cputime arguments" of every process. Not `ps -e` everywhere: on a BSD
-# that option prints each process's environment.
+# "pid ppid cputime arguments" of every process. Not `ps -e` everywhere: on a
+# BSD that option prints each process's environment.
 all_processes() {
-  if [ "$sys" = sunos ]; then ps -e -o pid= -o time= -o args=; else ps -axww -o pid= -o time= -o command=; fi 2>/dev/null
+  if [ "$sys" = sunos ]; then ps -e -o pid= -o ppid= -o time= -o args=; else ps -axww -o pid= -o ppid= -o time= -o command=; fi 2>/dev/null
 }
 
-# The process recorded in detail on both sides of the probe: the one with the
-# most CPU time so far, which has something to compare, or init.
+# The process recorded in detail on both sides of the probe: of init's children,
+# the one with the most CPU time so far, which has something to compare. Only
+# init's children, and no shell: what else is busy seconds after a boot (OpenBSD
+# relinking its kernel) is gone before the second reading. Else init itself.
 busiest() {
   if [ "$sys" = linux ]; then
-    # utime + stime, after the command name (which may hold spaces).
-    cat /proc/[0-9]*/stat 2>/dev/null | awk '{ p = $1; sub(/^.*\) /, ""); if ($12 + $13 > m) { m = $12 + $13; b = p } } END { print b + 0 }'
+    # ppid, utime and stime, after the command name (which may hold spaces).
+    cat /proc/[0-9]*/stat 2>/dev/null | awk '/\((sh|bash|dash|ash)\)/ { next } { p = $1; sub(/^.*\) /, ""); if ($2 == 1 && $12 + $13 > m) { m = $12 + $13; b = p } } END { print b + 0 }'
   else
-    all_processes | awk '$1 > 1 { n = split($2, t, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; if (s > m) { m = s; b = $1 } } END { print b + 0 }'
+    all_processes | awk '$2 == 1 && $4 !~ /(^|\/)-?k?sh$/ { n = split($3, t, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; if (s > m) { m = s; b = $1 } } END { print b + 0 }'
   fi
 }
 pid="$(busiest)"
@@ -725,7 +730,7 @@ EOF
     if [ "$sys" = linux ]; then
       left="$(for d in /proc/[0-9]*; do [ "$(tr '\0' ' ' 2>/dev/null < "$d/cmdline")" = "$sleep_bin 600 " ] && echo "${d#/proc/}"; done 2>/dev/null)"
     else
-      left="$(all_processes | awk -v s="$sleep_bin" '$3 == s && $4 == "600" { print $1 }')"
+      left="$(all_processes | awk -v s="$sleep_bin" '$4 == s && $5 == "600" { print $1 }')"
     fi
     echo "service processes left: ${left:-none}"
     # shellcheck disable=SC2086 # one word per pid

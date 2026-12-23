@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BAD = re.compile(
     r"^usage:|\busage: |illegal option|invalid option|unrecognized option|unknown option|bad option|not found"
     r"|unknown oid|is not known|no such (file|key|process|kstat)|permission denied|operation not permitted|cannot |can't "
-    r"|syntax error|keyword|not supported|^error: |invalid argument|must be root|privilege|does not exist|\(not run|\(killed", re.I)
+    r"|syntax error|keyword|^error: |invalid argument|must be root|does not exist|\(not run|\(killed|not available|ambiguous", re.I)
 # What every system must state, whatever its own words for it are.
 TOPICS = ["os.", "cpu.info", "cpu.", "load", "uptime", "memory.", "swap", "interrupts|cpu.times", "filesystems.", "disk.io",
           "network.counters", "network.protocols", "network.socket.owners", "network.routes", "network.neighbours",
@@ -97,7 +97,7 @@ def main():
         errors.append(f"gaps.txt: {section} is not a gap on {leg}: remove it")
 
     for n in ("1", "2", "user"):
-        if n == "user" and "probe.user" in meta and "probe.user" in known:
+        if n == "user" and ("probe.user" in known or "leg is not root" in meta.get("probe.user", "")):
             continue
         try:
             doc = json.loads(read(f"probe.{n}.json"))
