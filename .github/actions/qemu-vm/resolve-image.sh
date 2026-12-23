@@ -27,12 +27,17 @@
 #       A plain directory index (Rocky Linux). Prints the highest version
 #       (sort -V) of the file names matching the regex, which must name a
 #       build-numbered file.
+#   resolve-image.sh arch <images-url> <flavour>
+#       Arch Linux. images/latest/ names the current build; the path printed is
+#       the same file under its own v<version>/ directory, which stays about
+#       three months, so an image published between this call and the download
+#       cannot turn the download into a 404.
 set -euo pipefail
 
 die() { echo "::error::resolve-image: $*" >&2; exit 1; }
 fetch() { curl -fsSL --retry 5 --retry-all-errors --max-time 120 "$@"; }
 
-[ $# -eq 3 ] || die "usage: resolve-image.sh mirrorcache|listing <directory-url> <name-or-regex>"
+[ $# -eq 3 ] || die "usage: resolve-image.sh mirrorcache|listing|arch <directory-url> <name, regex or flavour>"
 mode=$1 dir=${2%/} arg=$3
 
 case "$mode" in
@@ -56,7 +61,13 @@ case "$mode" in
     [ -n "$name" ] || die "no file matching /$arg/ in $dir/"
     echo "$name"
     ;;
+  arch)
+    ver=$(fetch "$dir/latest/" | grep -oE "Arch-Linux-x86_64-${arg}-[0-9]{8}\.[0-9]+\.qcow2" \
+      | sed -E 's/.*-([0-9]{8}\.[0-9]+)\.qcow2$/\1/' | sort -uV | tail -1 || true)
+    [ -n "$ver" ] || die "no $arg image in $dir/latest/"
+    echo "v${ver}/Arch-Linux-x86_64-${arg}-${ver}.qcow2"
+    ;;
   *)
-    die "unknown mode '$mode' (mirrorcache or listing)"
+    die "unknown mode '$mode' (mirrorcache, listing or arch)"
     ;;
 esac

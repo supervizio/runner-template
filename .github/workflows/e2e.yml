@@ -2620,8 +2620,12 @@ jobs:
   # leg and not its init half — dinit stays on the bench until it has a working
   # boot configuration, which run 35398438742 showed is a real piece of work.
   #
-  # A VERSIONED path, never images/latest/: latest/ rolls on each build and
-  # would silently invalidate the checksum below.
+  # NO DATE IS WRITTEN HERE. Arch publishes two images a month and deletes them
+  # after about three months, so a pinned date is a 404 waiting to happen:
+  # v20260915.594445 did it in December 2026. images/latest/ cannot be pinned by
+  # hash either, its content changes twice a month. So the leg resolves the
+  # current build, and what is checked is Arch's own OpenPGP signature on the
+  # image, with the key committed in .github/keys/ and its fingerprint pinned.
   e2e-linux-arch-pacman:
     name: ${{ inputs.mode == 'release' && 'leg/linux/amd64/arch-pacman' || 'E2E Linux arch-pacman' }}
     needs: [resolve]
@@ -2730,13 +2734,26 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.pkg.tar.zst" ] || mv "$found" "pkg/supervizio-amd64.pkg.tar.zst"
           ls -l "pkg/supervizio-amd64.pkg.tar.zst"
 
+      - name: Resolve the current Arch Linux image
+        id: image
+        run: |
+          set -euo pipefail
+          dir=https://geo.mirror.pkgbuild.com/images
+          name=$(.github/actions/qemu-vm/resolve-image.sh arch "$dir" cloudimg)
+          echo "url=$dir/$name" >> "$GITHUB_OUTPUT"
+          echo "resolved: $name"
+
       - name: Install, graft, validate and uninstall in an Arch guest
         uses: ./.github/actions/qemu-vm
         env:
           PKG: /root/supervizio-amd64.pkg.tar.zst
         with:
-          image-url: https://geo.mirror.pkgbuild.com/images/v20260915.594445/Arch-Linux-x86_64-cloudimg-20260915.594445.qcow2
-          image-sha256: d7cc7c86a21b32d6678c001464714f71f4ef7e0d7bbbfca65e99123ac5afc25b
+          image-url: ${{ steps.image.outputs.url }}
+          # Arch signs the image itself; its .SHA256 file is not signed.
+          image-signature-of: image
+          image-signature-url: ${{ steps.image.outputs.url }}.sig
+          image-signing-key: .github/keys/arch-boxes-signing-key.asc
+          image-signing-fingerprint: 1B9A16984A4E8CB448712D2AE0B78BF4326C6F8F
           memory: "2048"
           timeout: "1500"
           envs: PKG

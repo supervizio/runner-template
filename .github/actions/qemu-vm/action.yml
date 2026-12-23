@@ -38,8 +38,9 @@ inputs:
     default: "2"
   image-sha256:
     description: >-
-      sha256 of the image at image-url. One of image-sha256, image-sha512 or
-      image-checksum-url is REQUIRED: without one the action refuses to boot,
+      sha256 of the image at image-url. One of image-sha256, image-sha512,
+      image-checksum-url or `image-signature-of: image` is REQUIRED: without
+      one the action refuses to boot,
       rather than hand a root shell to a multi-hundred-MB blob from whatever
       mirror the URL redirects to.
     required: false
@@ -64,9 +65,19 @@ inputs:
     required: false
     default: ""
   image-signature-url:
-    description: URL of the detached OpenPGP signature over image-checksum-url.
+    description: >-
+      URL of the detached OpenPGP signature over what image-signature-of names.
     required: false
     default: ""
+  image-signature-of:
+    description: >-
+      What image-signature-url signs: `checksum` (default), the file at
+      image-checksum-url; or `image`, the image itself, for a distribution that
+      signs the image and leaves its checksum file unsigned (Arch). With `image`
+      no checksum input may be given. Stated by the caller, never deduced from an
+      empty image-checksum-url: an empty one is a mistake, and must fail.
+    required: false
+    default: "checksum"
   image-signing-key:
     description: >-
       Path, from the workspace root, of the armored public key committed in this
@@ -143,6 +154,7 @@ runs:
         IMAGE_SHA512: ${{ inputs.image-sha512 }}
         IMAGE_CHECKSUM_URL: ${{ inputs.image-checksum-url }}
         IMAGE_SIGNATURE_URL: ${{ inputs.image-signature-url }}
+        IMAGE_SIGNATURE_OF: ${{ inputs.image-signature-of }}
         IMAGE_SIGNING_KEY: ${{ inputs.image-signing-key }}
         IMAGE_SIGNING_FPR: ${{ inputs.image-signing-fingerprint }}
         MEM: ${{ inputs.memory }}
@@ -164,12 +176,44 @@ runs:
         # unset step output, say); falling through would boot an image that was
         # meant to be verified, so that fails, like a call naming no
         # verification at all.
-        if [ -z "${IMAGE_CHECKSUM_URL:-}" ] && [ -n "${IMAGE_SIGNATURE_URL:-}${IMAGE_SIGNING_KEY:-}${IMAGE_SIGNING_FPR:-}" ]; then
-          echo "::error::image-signature-url, image-signing-key or image-signing-fingerprint given without image-checksum-url - refusing to boot an image meant to be verified by signature" >&2; exit 1
-        fi
-        if [ -z "${IMAGE_SHA256:-}${IMAGE_SHA512:-}${IMAGE_CHECKSUM_URL:-}" ]; then
-          echo "::error::no image verification given (image-sha256, image-sha512 or image-checksum-url) - refusing to boot an unverified image and hand it a root shell" >&2; exit 1
-        fi
+        case "$IMAGE_SIGNATURE_OF" in
+          checksum)
+            if [ -z "${IMAGE_CHECKSUM_URL:-}" ] && [ -n "${IMAGE_SIGNATURE_URL:-}${IMAGE_SIGNING_KEY:-}${IMAGE_SIGNING_FPR:-}" ]; then
+              echo "::error::image-signature-url, image-signing-key or image-signing-fingerprint given without image-checksum-url - refusing to boot an image meant to be verified by signature" >&2; exit 1
+            fi
+            if [ -z "${IMAGE_SHA256:-}${IMAGE_SHA512:-}${IMAGE_CHECKSUM_URL:-}" ]; then
+              echo "::error::no image verification given (image-sha256, image-sha512, image-checksum-url or image-signature-of: image) - refusing to boot an unverified image and hand it a root shell" >&2; exit 1
+            fi ;;
+          image)
+            [ -z "${IMAGE_SHA256:-}${IMAGE_SHA512:-}${IMAGE_CHECKSUM_URL:-}" ] || {
+              echo "::error::image-signature-of: image excludes image-sha256, image-sha512 and image-checksum-url" >&2; exit 1; }
+            ;;
+          *) echo "::error::image-signature-of is '$IMAGE_SIGNATURE_OF', expected checksum or image" >&2; exit 1 ;;
+        esac
+
+        # Fetches the detached signature and the pinned key, before anything
+        # large is downloaded.
+        fetch_signature() {
+          [ -n "${IMAGE_SIGNATURE_URL:-}" ] && [ -n "${IMAGE_SIGNING_KEY:-}" ] && [ -n "${IMAGE_SIGNING_FPR:-}" ] || {
+            echo "::error::verifying by signature needs image-signature-url, image-signing-key and image-signing-fingerprint" >&2; exit 1; }
+          [ -f "$GITHUB_WORKSPACE/$IMAGE_SIGNING_KEY" ] || {
+            echo "::error::image-signing-key '$IMAGE_SIGNING_KEY' is not a file in the workspace" >&2; exit 1; }
+          curl -fsSL --retry 5 --retry-all-errors --max-time 120 -o signature "$IMAGE_SIGNATURE_URL"
+          gpg --batch --dearmor < "$GITHUB_WORKSPACE/$IMAGE_SIGNING_KEY" > keyring.gpg
+        }
+        # require_signed FILE WHAT: FILE carries that signature, made by the
+        # pinned key. gpgv exits 0 on a good signature from ANY key in the
+        # keyring, so the signer is asserted separately: the last field of
+        # VALIDSIG is the fingerprint of the primary key that made it.
+        require_signed() {
+          local status signer
+          status=$(gpgv --status-fd 1 --keyring ./keyring.gpg signature "$1" 2>gpgv.err) || {
+            cat gpgv.err >&2
+            echo "::error::the $2 does not carry a valid signature from $IMAGE_SIGNING_KEY" >&2; exit 1; }
+          signer=$(printf '%s\n' "$status" | awk '$2 == "VALIDSIG" { print $NF; exit }')
+          [ "$signer" = "$IMAGE_SIGNING_FPR" ] || {
+            echo "::error::$2 signed by '${signer:-nobody}', expected $IMAGE_SIGNING_FPR" >&2; exit 1; }
+        }
 
         # Signed checksum: resolve the expected sha256 BEFORE the download, from
         # the distribution's own checksum file, and only once its signature is
@@ -178,30 +222,18 @@ runs:
         if [ -n "${IMAGE_CHECKSUM_URL:-}" ]; then
           [ -z "${IMAGE_SHA256:-}${IMAGE_SHA512:-}" ] || {
             echo "::error::give a pinned image-sha256/512 OR image-checksum-url, not both" >&2; exit 1; }
-          [ -n "${IMAGE_SIGNATURE_URL:-}" ] && [ -n "${IMAGE_SIGNING_KEY:-}" ] && [ -n "${IMAGE_SIGNING_FPR:-}" ] || {
-            echo "::error::image-checksum-url needs image-signature-url, image-signing-key and image-signing-fingerprint" >&2; exit 1; }
-          [ -f "$GITHUB_WORKSPACE/$IMAGE_SIGNING_KEY" ] || {
-            echo "::error::image-signing-key '$IMAGE_SIGNING_KEY' is not a file in the workspace" >&2; exit 1; }
+          fetch_signature
           curl -fsSL --retry 5 --retry-all-errors --max-time 120 -o image.checksum "$IMAGE_CHECKSUM_URL"
-          curl -fsSL --retry 5 --retry-all-errors --max-time 120 -o image.checksum.sig "$IMAGE_SIGNATURE_URL"
-          gpg --batch --dearmor < "$GITHUB_WORKSPACE/$IMAGE_SIGNING_KEY" > keyring.gpg
-          # gpgv exits 0 on a good signature from ANY key in the keyring, so the
-          # signer is asserted separately: the last field of VALIDSIG is the
-          # fingerprint of the primary key that made it.
-          status=$(gpgv --status-fd 1 --keyring ./keyring.gpg image.checksum.sig image.checksum 2>gpgv.err) || {
-            cat gpgv.err >&2
-            echo "::error::the checksum file does not carry a valid signature from $IMAGE_SIGNING_KEY" >&2; exit 1; }
-          signer=$(printf '%s\n' "$status" | awk '$2 == "VALIDSIG" { print $NF; exit }')
-          [ "$signer" = "$IMAGE_SIGNING_FPR" ] || {
-            echo "::error::checksum signed by '${signer:-nobody}', expected $IMAGE_SIGNING_FPR" >&2; exit 1; }
+          require_signed image.checksum "checksum file"
           name=$(basename "${IMAGE_URL%%\?*}")
           IMAGE_SHA256=$(awk -v n="$name" '
             $1 == "SHA256" && $2 == "(" n ")" && $3 == "=" { print $4; exit }
             NF == 2 && ($2 == n || $2 == "*" n)              { print $1; exit }' image.checksum)
           [[ "$IMAGE_SHA256" =~ ^[0-9a-f]{64}$ ]] || {
             echo "::error::no sha256 for '$name' in the signed checksum file:" >&2; cat image.checksum >&2; exit 1; }
-          echo "image $name: sha256 $IMAGE_SHA256, from a checksum signed by $signer"
+          echo "image $name: sha256 $IMAGE_SHA256, from a checksum signed by $IMAGE_SIGNING_FPR"
         fi
+        [ "$IMAGE_SIGNATURE_OF" != image ] || fetch_signature
 
         # Retried, because hosted mirror flakiness is a known failure source and a
         # bare curl turns one transient 5xx into a red leg. And RESUMED, because
@@ -224,8 +256,11 @@ runs:
           echo "::warning::image download attempt $attempt/$attempts stopped (curl exit $rc) at $(stat -c %s base.qcow2 2>/dev/null || echo 0) bytes; resuming"
           sleep $((attempt * 3))
         done
-        [ "$downloaded" -eq 1 ] || echo "::warning::the image download never completed cleanly; the checksum below decides"
-        if [ -n "${IMAGE_SHA256:-}" ]; then
+        [ "$downloaded" -eq 1 ] || echo "::warning::the image download never completed cleanly; the verification below decides"
+        if [ "$IMAGE_SIGNATURE_OF" = image ]; then
+          require_signed base.qcow2 image
+          echo "image $(basename "${IMAGE_URL%%\?*}"): signed by $IMAGE_SIGNING_FPR"
+        elif [ -n "${IMAGE_SHA256:-}" ]; then
           echo "${IMAGE_SHA256}  base.qcow2" | sha256sum -c -
         elif [ -n "${IMAGE_SHA512:-}" ]; then
           echo "${IMAGE_SHA512}  base.qcow2" | sha512sum -c -

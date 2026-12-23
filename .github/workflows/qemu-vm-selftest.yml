@@ -57,9 +57,9 @@ jobs:
         # 2 jobs, both opensuse, instead of 8. The includes below now attach
         # per-guest fields to an existing host x guest combination rather than
         # trying to create one.
-        guest: [alpine-openrc, debian-systemd, fedora-systemd, opensuse-systemd, rocky-systemd]
+        guest: [alpine-openrc, arch-systemd, debian-systemd, fedora-systemd, opensuse-systemd, rocky-systemd]
         include:
-          # The four legs whose init ships in a STOCK upstream cloud image, so
+          # The legs whose init ships in a STOCK upstream cloud image, so
           # no guest-side package install is needed. alpine-s6, alpine-runit and
           # debian-sysvinit each need an extra package, and artix has no cloud
           # image at all -- those are a separate problem, deliberately not here.
@@ -114,6 +114,17 @@ jobs:
             signature_suffix: .CHECKSUM.asc
             key: .github/keys/rocky-linux-10-release-key.asc
             fingerprint: FC226859C0860BF0DDB95B085B106C736FEDFC85
+          # Arch deletes each build after about three months, so no pin lasts;
+          # it signs the image itself and leaves the .SHA256 beside it unsigned.
+          - guest: arch-systemd
+            name: arch-systemd
+            init: systemd
+            probe: "systemctl is-system-running || true; pacman --version >/dev/null && echo pacman-ok"
+            resolve: arch https://geo.mirror.pkgbuild.com/images cloudimg
+            signature_of: image
+            signature_suffix: .sig
+            key: .github/keys/arch-boxes-signing-key.asc
+            fingerprint: 1B9A16984A4E8CB448712D2AE0B78BF4326C6F8F
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -142,7 +153,7 @@ jobs:
           echo "resolved: $name"
           {
             echo "url=$url"
-            echo "checksum=$url$CHECKSUM_SUFFIX"
+            [ -z "$CHECKSUM_SUFFIX" ] || echo "checksum=$url$CHECKSUM_SUFFIX"
             echo "signature=$url$SIGNATURE_SUFFIX"
           } >> "$GITHUB_OUTPUT"
 
@@ -164,13 +175,15 @@ jobs:
           image-url: ${{ steps.image.outputs.url }}
           # Every image is verified. Alpine, Debian and Fedora are pinned by the
           # checksum their upstream publishes (sha512 for Debian and Alpine,
-          # sha256 for Fedora); openSUSE and Rocky by the signature on theirs.
+          # sha256 for Fedora); openSUSE and Rocky by the signature on theirs;
+          # Arch by the signature on the image.
           # The URLs redirect to arbitrary mirrors (Debian landed on a Swedish
           # one when checked), and the guest gets a root shell, so an
           # unverified blob is not acceptable here.
           image-sha256: ${{ matrix.sha256 }}
           image-sha512: ${{ matrix.sha512 }}
           image-checksum-url: ${{ steps.image.outputs.checksum }}
+          image-signature-of: ${{ matrix.signature_of || 'checksum' }}
           image-signature-url: ${{ steps.image.outputs.signature }}
           image-signing-key: ${{ matrix.key }}
           image-signing-fingerprint: ${{ matrix.fingerprint }}
