@@ -308,7 +308,7 @@ openbsd() {
 =cpu.info | sysctl hw.model hw.machine hw.ncpu hw.ncpufound hw.ncpuonline hw.byteorder
 cpu.frequency | sysctl hw.cpuspeed
 cpu.times | sysctl kern.cp_time kern.clockrate
-cpu.percore | systat -b cpu
+cpu.percore | top -b -d 2 -s 1 0
 load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime
@@ -366,7 +366,7 @@ netbsd() {
 =cpu.identify | cpuctl identify 0
 cpu.frequency | sysctl machdep | grep -i freq
 cpu.times | sysctl kern.cp_time kern.clockrate
-cpu.percore | top -b -1 | head -14
+cpu.percore | top -b -1 -d 2 -s 1 0
 load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime

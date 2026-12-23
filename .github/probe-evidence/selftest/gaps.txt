@@ -8,7 +8,7 @@
 # Virtual machines and containers: the hypervisor shows no such hardware.
 selftest-linux-*              cpu.throttle            no thermal throttle counters in a virtual CPU
 selftest-linux-*              power                   no power supply in /sys/class/power_supply
-selftest-freebsd-*            sensors                 no temperature or fan sysctl in the guest
+selftest-freebsd-*-amd64      sensors                 no temperature or fan sysctl in the guest
 selftest-windows-*            sensors                 the hosted runner has no thermal zone
 selftest-windows-*            sensors.fans            the hosted runner has no fan in WMI
 
@@ -28,6 +28,8 @@ selftest-linux-*-container-*  ?pci                    a host without a passed-th
 selftest-linux-*-container-arm64  cpu.frequency      an arm64 cloud host states no frequency
 selftest-linux-scratch-container-*  ?probe.user      busybox alone changes no user: su needs /etc/passwd
 selftest-linux-debian-container-*  clock.sync         the image has no timedatectl, chronyc or adjtimex
+
+selftest-macos-15             cpu.percore             a virtual Apple CPU has no power manager to sample
 
 # BSD, Solaris.
 selftest-openbsd-*            limits.quota            no filesystem has quotas on
