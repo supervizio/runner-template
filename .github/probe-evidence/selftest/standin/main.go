@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -42,8 +43,11 @@ func main() {
 			os.Exit(1)
 		}
 		http.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, `{"status":"ok"}`) })
-		// The status a daemon may really answer: the recording must keep it and its body.
-		http.HandleFunc("GET /probe", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "stand-in: no probe", 500) })
+		// The status a daemon may really answer, with a body as long as a real
+		// document, on one line: the recording must keep all of it.
+		http.HandleFunc("GET /probe", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "stand-in: no probe "+strings.Repeat("0123456789", 45000)+" end of body", 500)
+		})
 		go func() {
 			fmt.Fprintln(os.Stderr, http.ListenAndServe(*addr, nil))
 			os.Exit(1)

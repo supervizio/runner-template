@@ -19,12 +19,12 @@ itself. This directory records; it judges nothing.
 
 | File | Holds |
 |---|---|
-| `meta.txt` | leg, `uname -a`, UTC date, user, binary version, start, end and exit code of each probe, how `probe.user` changed user, seconds taken |
+| `meta.txt` | leg, `uname -a`, UTC date, user, binary version, mode of the installed binary, start, end and exit code of each probe, how `probe.user` changed user, what was not run and why, seconds taken |
 | `truth.before.txt`, `probe.1.json`, `truth.after.txt` | the system, the agent, the system, back to back: a counter the probe reports lies between the two |
-| `probe.2.json` | the probe again, 5 s or more later, for rates and counters that must grow |
+| `probe.2.json` | the probe again, 10 s or more later, for rates and counters that must grow |
 | `probe.N.err` | its stderr |
 | `probe.N.process.txt` | the probing process as the system sees it, once a second: the one process a one-shot probe details |
-| `probe.user.json` | the probe as `nobody` (Windows: the same account with a basic user token, still at high integrity), where the leg is root |
+| `probe.user.json` | the probe as `nobody` (Windows: Local Service, through a one-off scheduled task), where the leg is root; from a copy, since the packages install the binary for root and its group |
 | `inventory.json` | `--inventory all` |
 | `daemon.txt` | the agent as a daemon with one `sleep` service: `/health`, `/probe`, `/metrics` after 10 s, its process, whether it stopped |
 
@@ -47,8 +47,12 @@ there says nothing about the agent.
 - Base system only: no package, no download. A missing command is recorded with
   its exit code.
 - Every command has a limit (10 s, 30 s with `PE_SLOW=1` for an emulated guest)
-  and so has the whole of them (90 s, 210 s). NetBSD 10 has neither `timeout`
+  and so has the whole of them (180 s, 300 s; Windows 330 s), under half of the
+  time limit of every leg. NetBSD 10 has neither `timeout`
   nor perl: a watcher in sh does it there.
+- The steps run in order of value: one document between two readings, the
+  daemon, the second document, the unprivileged one, the inventory. A run of the
+  agent only starts when the time left covers what the first one took.
 - In the tables, quote a `|` in a shell pattern: the guests' ksh reads it as "or".
 - A new command goes through the self-test, and someone reads its output: exit 0
   and a usage message look alike from the outside.

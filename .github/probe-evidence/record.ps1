@@ -28,10 +28,21 @@ if ([IO.Path]::GetExtension($Bin) -ne '.exe') {
   $Bin = Join-Path $tmp 'supervizio.exe'
 }
 
-# Every command has a limit, and the whole recording has one.
-$cmdLimit = 15; $agentLimit = 30
+# Every command has a limit, and the whole recording has one. The steps run in
+# order of value, so that only the least useful ones can be left. One --probe
+# takes more than 30 s here; how long is in meta.txt.
+$cmdLimit = 15; $agentLimit = 150
 $began = Get-Date
-$deadline = $began.AddSeconds(120)
+$deadline = $began.AddSeconds(330)
+$took = 0 # seconds the first document took
+function Get-Allowed([int]$Seconds) { [Math]::Max(0, [Math]::Min($Seconds, [int]($deadline - (Get-Date)).TotalSeconds)) }
+# Is there time for one more run of the agent? Says so when not.
+function Test-Room([string]$Step) {
+  $left = Get-Allowed 9999
+  if ($left -ge $script:took + 5) { return $true }
+  Add-Note $Step "not run: $left s left, the first document took $script:took s"
+  $false
+}
 
 # --- Redaction: the same shapes as record.sh ---------------------------------
 function Protect-Text([string]$Text) {
@@ -66,12 +77,12 @@ param($command)
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
 $global:LASTEXITCODE = 0
 $failed = 0
-$text = & ([scriptblock]::Create($command)) 2>&1 | ForEach-Object {
+$text = @(& ([scriptblock]::Create($command)) 2>&1 | ForEach-Object {
   if ($_ -is [Management.Automation.ErrorRecord]) {
     if ($_.FullyQualifiedErrorId -notlike 'NativeCommandError*') { $failed = 1; "error: $_" } else { "$_" }
   } elseif ($_ -is [string] -or $_ -is [ValueType]) { "$_" }
   else { ($_ | Select-Object * -ExcludeProperty Cim*, PSComputerName | Format-List | Out-String -Width 8000).Trim(); '' }
-} | Out-String -Width 8000
+}) -join "`n" # not Out-String, which would fold the 300 kB line of /probe
 if (-not $failed) { $failed = $global:LASTEXITCODE }
 [pscustomobject]@{ Text = $text; Code = $failed }
 '@
@@ -84,8 +95,7 @@ Open-Space
 
 function Get-Section([string]$Name, [string]$Command, [int]$Limit = $cmdLimit) {
   $head = "### $Name | $Command`n"
-  $left = [int]($deadline - (Get-Date)).TotalSeconds
-  if ($left -lt $Limit) { $Limit = $left }
+  $Limit = Get-Allowed $Limit
   if ($Limit -le 0) { return "$head(not run: the time allowed for the recording is spent)`n### exit 124`n" }
   $ps = [powershell]::Create()
   $ps.Runspace = $script:space
@@ -187,43 +197,72 @@ function Move-Output([string]$Name, [string]$Document, [string]$Errors) {
 }
 
 function Save-Probe([int]$N) {
+  $allowed = Get-Allowed $agentLimit
   Add-Note "probe.$N.start" (Get-Epoch)
   $p = Start-Agent "probe$N" @('--probe')
   $samples = ''
   $watch = [Diagnostics.Stopwatch]::StartNew()
   for ($i = 0; -not $p.WaitForExit(700); $i++) {
-    if ($watch.Elapsed.TotalSeconds -gt $agentLimit) {
+    if ($watch.Elapsed.TotalSeconds -gt $allowed) {
       $p.Kill($true); [void]$p.WaitForExit(5000)
-      Add-Note "probe.$N.killed" "after ${agentLimit}s"
+      Add-Note "probe.$N.killed" "after ${allowed}s"
       break
     }
     if ($i -lt 5) { $samples += Get-Section "probe.process.$([int]$watch.Elapsed.TotalMilliseconds)ms" "Get-CimInstance Win32_Process -Filter 'ProcessId=$($p.Id)' | Select-Object * -ExcludeProperty CommandLine" }
   }
   Add-Note "probe.$N.end" (Get-Epoch)
+  if ($N -eq 1) { $script:took = [int][Math]::Ceiling($watch.Elapsed.TotalSeconds) }
   Add-Note "probe.$N.pid" $p.Id
   Add-Note "probe.$N.exit" $p.ExitCode
   Move-Output "probe$N" "probe.$N.json" "probe.$N.err"
   Publish-Text "probe.$N.process.txt" $samples
 }
 
-# runas /trustlevel: the one base command that drops privileges without a
-# password. The account stays the same, its token is a basic user's.
+# A one-off scheduled task runs as Local Service, which needs no password and is
+# not an administrator. runas /trustlevel is no way out: it keeps the account
+# and its high integrity level.
 function Save-UserProbe {
-  $json = Join-Path $tmp 'probe.user.json'; $err = Join-Path $tmp 'probe.user.err'; $done = Join-Path $tmp 'user.done'
-  $batch = Join-Path $tmp 'user.cmd'
-  Set-Content -Encoding ascii $batch "@`"$Bin`" --probe > `"$json`" 2> `"$err`"`r`n@whoami /groups | findstr /c:`"Mandatory Label`" > `"$done.tmp`"`r`n@move /y `"$done.tmp`" `"$done`" > nul"
-  $said = (cmd /c "runas /trustlevel:0x20000 `"cmd /c $batch`" 2>&1" | Out-String).Trim()
-  for ($i = 0; $i -lt $agentLimit -and -not (Test-Path $done); $i++) { Start-Sleep 1 }
-  Add-Note 'probe.user.method' 'runas /trustlevel:0x20000 (same account, basic user token)'
-  if (Test-Path $done) {
-    Add-Note 'probe.user.token' ((Get-Content -Raw $done) -replace '\s+', ' ').Trim()
-    Publish-File 'probe.user.json'; Publish-File 'probe.user.err'
-  } else { Add-Note 'probe.user' "not run: runas said '$said'" }
+  if (-not (Test-Room 'probe.user')) { return }
+  # Its own copy, in a folder that account may write: it cannot enter $tmp.
+  $dir = Join-Path $env:ProgramData (Split-Path $tmp -Leaf); $task = Split-Path $tmp -Leaf
+  $done = Join-Path $dir 'done'
+  try {
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    [void](icacls $dir /grant '*S-1-5-19:(OI)(CI)M')
+    Copy-Item $Bin (Join-Path $dir 'supervizio.exe')
+    Set-Content -Encoding ascii (Join-Path $dir 'user.cmd') @'
+@cd /d "%~dp0"
+@whoami /groups /fo csv > groups.csv
+@supervizio.exe --probe > probe.user.json 2> probe.user.err
+@echo %errorlevel%> done.tmp
+@move /y done.tmp done > nul
+'@
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\user.cmd`""
+    $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LocalService' -LogonType ServiceAccount
+    Add-Note 'probe.user.method' 'scheduled task as NT AUTHORITY\LocalService'
+    [void](Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -ErrorAction Stop)
+    Start-ScheduledTask -TaskName $task -ErrorAction Stop
+    for ($i = Get-Allowed $agentLimit; $i -gt 0 -and -not (Test-Path $done); $i--) { Start-Sleep 1 }
+    $groups = Join-Path $dir 'groups.csv'
+    if (Test-Path $groups) { Add-Note 'probe.user.admin' ([IO.File]::ReadAllText($groups).Contains('S-1-5-32-544') ? 'yes' : 'no') }
+    if (Test-Path $done) { Add-Note 'probe.user.exit' (Get-Content -Raw $done).Trim() }
+    else { Add-Note 'probe.user' "no answer in time; the task's last result: $((Get-ScheduledTaskInfo -TaskName $task).LastTaskResult)" }
+  } finally {
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+    Get-Process supervizio -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
+    foreach ($name in 'probe.user.json', 'probe.user.err') {
+      Copy-Item (Join-Path $dir $name) $tmp -ErrorAction SilentlyContinue
+      Publish-File $name
+    }
+    Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+  }
 }
 
 function Save-Inventory {
+  if (-not (Test-Room 'inventory')) { return }
   $p = Start-Agent 'inventory' @('--inventory', 'all')
-  if (-not $p.WaitForExit($agentLimit * 1000)) { $p.Kill($true); [void]$p.WaitForExit(5000) }
+  if (-not $p.WaitForExit((Get-Allowed $agentLimit) * 1000)) { $p.Kill($true); [void]$p.WaitForExit(5000) }
   Add-Note 'inventory.exit' $p.ExitCode
   Move-Output 'inventory' 'inventory.json' 'inventory.err'
 }
@@ -264,7 +303,8 @@ services:
   $gone = $p.WaitForExit(10000)
   $t += $(if ($gone) { "exited with $($p.ExitCode) within 10 s" } else { 'running after 10 s' }) + "`n### exit 0`n"
   foreach ($path in '/health', '/probe', '/metrics') {
-    $t += Get-Section "http$path" "curl.exe -sS -i --max-time 15 http://127.0.0.1:$port$path" 20
+    # A slow system's /probe takes as long as its --probe does.
+    $t += Get-Section "http$path" "curl.exe -sS -i --max-time $($took + 15) http://127.0.0.1:$port$path" ($took + 20)
   }
   $t += (Get-Detail $p.Id) -join ''
   $t += "### daemon.stop | taskkill /PID $($p.Id), then TerminateProcess`n"
@@ -293,10 +333,12 @@ Add-Note 'uname' "$([Environment]::OSVersion.VersionString) $([Runtime.InteropSe
 Add-Note 'date_utc' (Get-Utc)
 Add-Note 'uid' $identity.User.Value
 Add-Note 'user' "administrator=$([Security.Principal.WindowsPrincipal]::new($identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+Add-Note 'binary.mode' ((Get-Acl $Bin).Access | ForEach-Object { "$($_.IdentityReference)=$($_.FileSystemRights)" } | Join-String -Separator '; ')
 Add-Note 'version' (& $Bin --version 2>&1 | Select-Object -First 1)
 
-# One step's failure must not cost the others.
-foreach ($step in { Save-Truth before }, { Save-Probe 1 }, { Save-Truth after }, { Start-Sleep 5; Save-Probe 2 }, { Save-UserProbe }, { Save-Inventory }, { Save-Daemon }) {
+# In order of value: one document between two readings, the daemon, then the
+# second document, the rest. One step's failure must not cost the others.
+foreach ($step in { Save-Truth before }, { Save-Probe 1 }, { Save-Truth after }, { Save-Daemon }, { if (Test-Room 'probe.2') { Save-Probe 2 } }, { Save-UserProbe }, { Save-Inventory }) {
   try { & $step } catch { Add-Note 'recorder.error' "$step : $($_.Exception.Message)" }
 }
 $seconds = [int]((Get-Date) - $began).TotalSeconds
