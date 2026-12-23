@@ -19,7 +19,7 @@ GitHub-specific configurations: workflows, templates, and instructions.
 ├── nixos-leg/flake.nix # the NixOS system e2e.yml's nixos-nix legs boot (supervizio's flake, overridden)
 ├── scripts/e2e_families.py # e2e.yml resolve (merge lane): which families the agent run built; the rest are not-built
 ├── scripts/check_run_retention.py # one-day uploads, no product bytes in the Actions cache (root CLAUDE.md, "Product runs")
-├── bsd-leg/            # what e2e.yml's BSD legs run in the guest (record the probe, cycle the service) and on the runner (judge it)
+├── bsd-leg/            # what e2e.yml's BSD legs run in the guest (record the probe) and on the runner (judge it)
 ├── solarish-leg/in-guest.sh # what e2e.yml's illumos and Solaris legs run in their guest
 ├── instructions/       # AI instructions (gitignored)
 ├── dependabot.yml      # Dependency updates
