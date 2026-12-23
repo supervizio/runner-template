@@ -348,7 +348,7 @@ clock.sync | ntpctl -s all; sysctl kern.timecounter
 =virtualisation | sysctl hw.vendor hw.product; dmesg | grep -E -i 'pvbus|virtio|qemu' | head -20
 ipc | ipcs -a; sysctl kern.shminfo kern.seminfo
 =pci | pcidump
-=services | rcctl ls started
+=services | rcctl ls on
 EOF
 }
 openbsd_detail() {

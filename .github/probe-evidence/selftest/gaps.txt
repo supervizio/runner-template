@@ -35,3 +35,5 @@ selftest-macos-15             cpu.percore             a virtual Apple CPU has no
 selftest-openbsd-*            limits.quota            no filesystem has quotas on
 selftest-netbsd-*             limits.quota            no filesystem has quotas on
 selftest-solaris-*            power                   no acpi_drv kstat without a battery device
+selftest-openbsd-*-arm64      cpu.frequency           the emulated CPU states no speed
+selftest-openbsd-*-arm64      sensors                 the emulated machine has no sensor
