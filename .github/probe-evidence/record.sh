@@ -348,7 +348,7 @@ clock.sync | ntpctl -s all; sysctl kern.timecounter
 =virtualisation | sysctl hw.vendor hw.product; dmesg | grep -E -i 'pvbus|virtio|qemu' | head -20
 ipc | ipcs -a; sysctl kern.shminfo kern.seminfo
 =pci | pcidump
-=services | rcctl ls on
+=services | for f in /etc/rc.conf /etc/rc.conf.local; do if [ -f "$f" ]; then echo "$f:"; grep '^[a-z]' "$f"; else echo "$f is absent"; fi; done
 EOF
 }
 openbsd_detail() {
