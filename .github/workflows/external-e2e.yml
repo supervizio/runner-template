@@ -84,6 +84,8 @@ env:
   # concluded, so a red leg lists every failing executable; then
   # metrics_report. The plan runner is this repository's.
   PLAN: .github/scripts/libprobe-e2e-plan.sh
+  # The release the OpenBSD bundles were linked for (see the boot step).
+  OPENBSD_RELEASE: ${{ github.event.client_payload.openbsd_release == '8.0' && '8.0' || '7.9' }}
 
 jobs:
   # --- Ack: set the pending commit status immediately, so the source repo's
@@ -312,13 +314,16 @@ jobs:
           arch: ${{ env.VM_ARCH }}
           custom-shell-name: bsdvm
           run: uname -a
-      - name: Boot OpenBSD 7.9 ${{ env.LEG_ARCH }}
+      # The bundle's executables name the libc of the release they were linked
+      # against, and OpenBSD keeps only its own: the guest must be that release.
+      # So the source says which one in its dispatch; without a word, 7.9.
+      - name: Boot OpenBSD ${{ env.OPENBSD_RELEASE }} ${{ env.LEG_ARCH }}
         id: boot-openbsd
         if: ${{ env.LEG_OS == 'openbsd' }}
         timeout-minutes: ${{ fromJSON(env.BOOT_TIMEOUT_MIN) }}
-        uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
-          release: '7.9'
+          release: ${{ env.OPENBSD_RELEASE }}
           arch: ${{ env.VM_ARCH }}
           custom-shell-name: bsdvm
           run: uname -a
