@@ -52,11 +52,36 @@ exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 EOF
 if timeout -s KILL 5 true 2>/dev/null; then limiter=timeout
 elif perl -e 1 2>/dev/null; then limiter=perl
-else echo "::warning::probe evidence: neither timeout nor perl here, nothing recorded"; exit 0; fi
+else limiter="sh"; fi
 
 # limited <seconds> <command string>
 limited() {
-  if [ "$limiter" = timeout ]; then timeout -s KILL "$1" sh -c "$2"; else perl "$tmp/limit.pl" "$1" sh -c "$2"; fi
+  case "$limiter" in
+    timeout) timeout -s KILL "$1" sh -c "$2" ;;
+    perl) perl "$tmp/limit.pl" "$1" sh -c "$2" ;;
+    sh) limited_sh "$1" "$2" ;;
+  esac
+}
+
+# NetBSD 10 has neither: a watcher kills the command and its children (pkill is
+# in that base), and ends with the command.
+limited_sh() {
+  sh -c "$2" &
+  _cmd=$!
+  (
+    sleep "$1" &
+    _nap=$!
+    trap 'kill "$_nap" 2>/dev/null; exit 0' TERM
+    wait "$_nap"
+    pkill -9 -P "$_cmd"
+    kill -9 "$_cmd"
+  ) > /dev/null 2>&1 &
+  _watcher=$!
+  wait "$_cmd"
+  _rc=$?
+  kill "$_watcher" 2>/dev/null
+  wait "$_watcher" 2>/dev/null
+  return "$_rc"
 }
 
 # BusyBox's timeout leaves its watcher asleep until the limit, long after the
@@ -128,7 +153,8 @@ section() {
 table() {
   while IFS= read -r line; do
     [ -n "$line" ] || continue
-    name="${line%% | *}" cmd="${line#* | }"
+    # Quoted: a ksh (OpenBSD, illumos, Solaris) reads a bare | as "or".
+    name="${line%%" | "*}" cmd="${line#*" | "}"
     case "$name" in
       =*) [ "$1" = before ] || continue; name="${name#=}" ;;
     esac
@@ -139,11 +165,11 @@ table() {
 
 linux() {
   cat <<'EOF'
-=os.release | cat /etc/os-release
+=os.release | if [ -f /etc/os-release ]; then cat /etc/os-release; else echo "/etc/os-release is absent"; uname -a; fi
 =os.kernel | cat /proc/version /proc/cmdline
 =os.hostname | cat /proc/sys/kernel/hostname
 =cpu.info | cat /proc/cpuinfo
-=cpu.count | cat /sys/devices/system/cpu/online; nproc; getconf _NPROCESSORS_ONLN
+=cpu.count | cat /sys/devices/system/cpu/online; nproc; if command -v getconf; then getconf _NPROCESSORS_ONLN; fi
 =cpu.topology | grep -s . /sys/devices/system/cpu/cpu[0-9]*/topology/core_id /sys/devices/system/cpu/cpu[0-9]*/topology/physical_package_id /sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list /dev/null
 cpu.frequency | grep -s . /sys/devices/system/cpu/cpu[0-9]*/cpufreq/*_freq /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor /dev/null; grep MHz /proc/cpuinfo
 =cpu.cache | grep -s . /sys/devices/system/cpu/cpu0/cache/index*/size /sys/devices/system/cpu/cpu0/cache/index*/type /sys/devices/system/cpu/cpu0/cache/index*/shared_cpu_list /dev/null
@@ -170,7 +196,7 @@ disk.io | cat /proc/diskstats
 =disk.devices | grep -s . /sys/block/*/size /sys/block/*/ro /sys/block/*/removable /sys/block/*/queue/rotational /sys/block/*/queue/logical_block_size /sys/block/*/device/model /dev/null
 =disk.raid | cat /proc/mdstat
 network.counters | cat /proc/net/dev
-network.addresses | ip addr show
+network.addresses | if command -v ip; then ip addr show; else cat /proc/net/fib_trie /proc/net/if_inet6; fi
 network.links | for f in /sys/class/net/*/mtu /sys/class/net/*/operstate /sys/class/net/*/speed /sys/class/net/*/duplex /sys/class/net/*/carrier /sys/class/net/*/flags /sys/class/net/*/address /sys/class/net/*/type /sys/class/net/*/tx_queue_len; do v="$(cat "$f" 2>/dev/null)" || v=unreadable; echo "$f:$v"; done
 network.statistics | grep -s . /sys/class/net/*/statistics/* /dev/null
 network.protocols | cat /proc/net/snmp /proc/net/netstat
@@ -182,7 +208,7 @@ network.sockets | for f in tcp tcp6 udp udp6 raw raw6; do echo "$f:"; cat "/proc
 network.unix.count | awk 'END { print NR - 1 }' /proc/net/unix
 network.socket.owners | ls -l /proc/[0-9]*/fd 2>/dev/null | awk '/^\/proc\// { p = $1 } /socket:/ { print p, $NF }'
 network.routes | cat /proc/net/route /proc/net/ipv6_route
-network.neighbours | cat /proc/net/arp; ip neigh show
+network.neighbours | cat /proc/net/arp; if command -v ip; then ip neigh show; fi
 =network.forwarding | grep -s . /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv4/ip_default_ttl /proc/sys/net/ipv6/conf/all/forwarding /proc/sys/net/ipv6/conf/default/hop_limit
 process.stat | cat /proc/[0-9]*/stat 2>/dev/null
 process.status | cat /proc/[0-9]*/status 2>/dev/null
@@ -194,14 +220,14 @@ limits.shell | cat /proc/self/limits; ulimit -a
 limits.cgroup | cat /proc/self/cgroup; grep -s . /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/cpu.weight /sys/fs/cgroup/memory.* /sys/fs/cgroup/pids.* /sys/fs/cgroup/io.* /sys/fs/cgroup/cpuset.*
 sensors | grep -s . /sys/class/thermal/*/type /sys/class/thermal/*/temp /sys/class/thermal/*/cur_state /sys/class/hwmon/hwmon*/name /sys/class/hwmon/hwmon*/*_input /dev/null
 power | grep -s . /sys/class/power_supply/*/type /sys/class/power_supply/*/online /sys/class/power_supply/*/status /sys/class/power_supply/*/capacity /dev/null
-users | who -a || who
+users | who; echo "logged in: $(who | wc -l)"
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
 clock.source | grep -s . /sys/devices/system/clocksource/clocksource0/current_clocksource /sys/devices/system/clocksource/clocksource0/available_clocksource
-clock.sync | timedatectl show; timedatectl show-timesync; chronyc -n tracking; adjtimex
-virtualisation | systemd-detect-virt; grep -s . /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/bios_vendor /sys/hypervisor/type; grep -c '^flags.* hypervisor' /proc/cpuinfo; ls -l /.dockerenv /run/.containerenv
+clock.sync | if command -v timedatectl; then timedatectl show; timedatectl show-timesync 2>/dev/null; fi; if command -v chronyc; then chronyc -n tracking; fi; if command -v adjtimex; then adjtimex; fi
+virtualisation | if command -v systemd-detect-virt; then systemd-detect-virt; fi; grep -s . /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/bios_vendor /sys/hypervisor/type; grep -c '^flags.* hypervisor' /proc/cpuinfo; for f in /.dockerenv /run/.containerenv; do if [ -e "$f" ]; then echo "$f exists"; else echo "$f is absent"; fi; done
 ipc | cat /proc/sysvipc/shm /proc/sysvipc/sem /proc/sysvipc/msg; grep -s . /proc/sys/kernel/shmmax /proc/sys/kernel/shmmni /proc/sys/kernel/sem /proc/sys/kernel/msgmni
 =pci | grep -s . /sys/bus/pci/devices/*/vendor /sys/bus/pci/devices/*/device /sys/bus/pci/devices/*/class /dev/null
-services | systemctl list-units --type=service --all --no-pager --plain --no-legend || rc-status -a || ls /etc/init.d
+services | if command -v systemctl; then systemctl list-units --type=service --all --no-pager --plain --no-legend; elif command -v rc-status; then rc-status -a; else for f in /etc/init.d /etc/sv /etc/dinit.d; do if [ -d "$f" ]; then ls -d "$f"/*; else echo "$f is absent"; fi; done; fi
 EOF
 }
 linux_detail() {
@@ -227,7 +253,7 @@ load | sysctl vm.loadavg
 uptime | uptime
 =boot.time | sysctl kern.boottime
 memory.physical | sysctl hw.physmem hw.realmem hw.usermem hw.pagesize
-memory.counters | sysctl vm.stats vm.vmtotal vm.kmem_size vfs.bufspace vfs.numvnodes vfs.maxvnodes
+memory.counters | sysctl vm.stats vm.vmtotal vm.kmem_size vfs.bufspace vfs.numvnodes kern.maxvnodes
 memory.vmstat | vmstat -s
 swap | swapinfo -k; sysctl vm.swap_total vm.swap_reserved vm.nswapdev
 interrupts | vmstat -i -a

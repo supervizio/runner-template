@@ -22,6 +22,12 @@ $Out = (Resolve-Path $Out).Path
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("probe-evidence-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
+# Start-Process and & only run a program directly when its name says .exe.
+if ([IO.Path]::GetExtension($Bin) -ne '.exe') {
+  Copy-Item $Bin (Join-Path $tmp 'supervizio.exe')
+  $Bin = Join-Path $tmp 'supervizio.exe'
+}
+
 # Every command has a limit, and the whole recording has one.
 $cmdLimit = 15; $agentLimit = 30
 $began = Get-Date

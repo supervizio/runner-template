@@ -52,7 +52,7 @@ def gaps(leg):
             if line.strip() and not line.startswith("#"):
                 legs, section, why = line.split(None, 2)
                 if fnmatch.fnmatch(leg, legs):
-                    found[section] = why.strip()
+                    found[section.lstrip("?")] = section.startswith("?") or why.strip()
     return found
 
 
@@ -93,7 +93,7 @@ def main():
         for topic in TOPICS:
             if name == "truth.before.txt" and not any(s.startswith(t) for s in seen for t in topic.split("|")):
                 errors.append(f"{name}: nothing about {topic}")
-    for section in sorted(set(known) - used):
+    for section in sorted(s for s in set(known) - used if known[s] is not True):
         errors.append(f"gaps.txt: {section} is not a gap on {leg}: remove it")
 
     for n in ("1", "2", "user"):

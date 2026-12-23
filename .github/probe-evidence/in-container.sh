@@ -8,7 +8,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 container="${1:?container}" bin="${2:?binary}" out="${3:?output directory}" leg="${4:?leg}"
-in_container() { docker exec ${PE_PATH:+-e "PATH=$PE_PATH"} "$container" "$@"; }
+in_container() { timeout 240 docker exec ${PE_PATH:+-e "PATH=$PE_PATH"} "$container" "$@"; }
 
 # /opt and not /tmp: a container may mount a tmpfs there, which docker cp does
 # not see.
