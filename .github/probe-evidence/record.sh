@@ -606,6 +606,12 @@ probe() {
   start "probe.$1" "$bin" --probe
   waited=0
   : > "$tmp/probe.$1.process.txt"
+  # The first sample must not depend on who wins the race for the pid file: a
+  # probe may be gone a second later. Shell builtins only, then the time for the
+  # shell to become the binary (whole seconds where sleep takes no fraction).
+  spins=0
+  while [ ! -s "$tmp/probe.$1.pid" ] && [ "$spins" -lt 200000 ]; do spins=$((spins + 1)); done
+  sleep 0.2 2>/dev/null || sleep 1
   while [ ! -f "$tmp/probe.$1.rc" ]; do
     p="$(cat "$tmp/probe.$1.pid" 2>/dev/null)"
     if [ -n "$p" ]; then
