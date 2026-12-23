@@ -7,6 +7,7 @@ agent's `validate-probe.sh` without installing anything in the guest.
 | File | Runs | Does |
 |---|---|---|
 | `in-guest.sh` | in the guest | checks that the guest is the release the leg names, writes `<binary> --probe` and `uname -s` to `.bsd-capture/` |
+| `service-cycle.sh` | in the guest, before the uninstall | runs the kit's `e2e/service-cycle.sh` (the service started, queried and stopped through the system's init); its failure fails the leg, a kit without it gets a notice |
 | `on-runner.sh` | on the runner, next step | runs the unmodified `validate-probe.sh` on that capture |
 | `selftest/` | `bsd-leg-selftest.yml` | a stand-in binary and validator, no product file |
 

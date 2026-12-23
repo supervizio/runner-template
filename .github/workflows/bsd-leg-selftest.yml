@@ -77,6 +77,14 @@ jobs:
             if sh "$leg/in-guest.sh" "$leg/selftest/recorder" /tmp/other 1.0; then
               echo "::error::in-guest.sh accepted a guest of another release"; exit 1
             fi
+            # A kit without the check passes with a notice; one with it decides.
+            kit="$(mktemp -d /tmp/kit.XXXXXX)"; mkdir "$kit/e2e"
+            sh "$leg/service-cycle.sh" "$kit" | grep '^::notice::'
+            echo 'echo "stand-in: started, stopped"' > "$kit/e2e/service-cycle.sh"
+            sh "$leg/service-cycle.sh" "$kit" | grep '^stand-in: started'
+            echo 'exit 3' > "$kit/e2e/service-cycle.sh"
+            rc=0; sh "$leg/service-cycle.sh" "$kit" > /dev/null || rc=$?
+            [ "$rc" = 3 ] || { echo "::error::service-cycle.sh turned exit 3 into $rc"; exit 1; }
       - name: Record in a NetBSD guest
         if: steps.guest.outputs.os == 'NetBSD'
         uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
