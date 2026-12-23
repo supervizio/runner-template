@@ -138,6 +138,8 @@ def main():
         errors.append("meta.txt does not give the mode of the binary")
     if meta.get("system") == "Windows" and meta.get("probe.user.admin") != "no":
         errors.append("probe.user ran as an administrator")
+    if "recorder.error" in meta:
+        errors.append(f"a step of the recorder failed: {meta['recorder.error']}")
     waiting = re.findall(r"^\d+ \(timeout\) [^Z]", read("truth.after.txt"), re.M)
     if len(waiting) > 2:
         errors.append(f"{len(waiting)} watchers of BusyBox's timeout are left: the probe counts them")

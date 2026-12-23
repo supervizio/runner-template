@@ -110,7 +110,7 @@ function Get-Section([string]$Name, [string]$Command, [int]$Limit = $cmdLimit) {
   catch { $text = "error: $($_.Exception.Message)"; $code = 1 }
   $ps.Dispose()
   if (-not $text) { $text = '(no output)' }
-  if ($text.Length -gt 400000) { $text = $text.Substring(0, 400000) + "`n(cut at 400000 bytes)" }
+  if ($text.Length -gt 2000000) { $text = $text.Substring(0, 2000000) + "`n(cut at 2000000 bytes)" }
   "$head$text`n### exit $code`n"
 }
 
@@ -234,7 +234,7 @@ function Save-UserProbe {
 @cd /d "%~dp0"
 @whoami /groups /fo csv > groups.csv
 @supervizio.exe --probe > probe.user.json 2> probe.user.err
-@echo %errorlevel%> done.tmp
+@(echo %errorlevel%)> done.tmp
 @move /y done.tmp done > nul
 '@
     $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\user.cmd`""
