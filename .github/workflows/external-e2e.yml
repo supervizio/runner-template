@@ -26,6 +26,7 @@ name: External E2E (dispatched)
 #   * the 3 BSD arm64 legs (QEMU without KVM, 1-2 h each: gating on them would
 #     hold every libprobe merge for hours);
 #   * the 3 container legs.
+# The status description names the gating legs that did not succeed.
 #
 # SECURITY MODEL (public executor of private code — critical surface):
 #   * repository_dispatch-only trigger; no pull_request / pull_request_target.
@@ -632,25 +633,29 @@ jobs:
           result()       { jq -r --arg j "$1" '.[$j].result // "missing"' <<<"$NEEDS_JSON"; }
           bootstrapped() { jq -r --arg j "$1" '.[$j].outputs.bootstrapped // ""' <<<"$NEEDS_JSON"; }
 
-          table=""; gating=0; fails=0
+          table=""; gating=0; fails=0; red=""
           row() { table="${table}| $1 | $2 | $3 |"$'\n'; }
+          # A gating leg, its conclusion: anything but success fails it.
+          judge() {
+            gating=$((gating+1))
+            [ "$2" = success ] || { fails=$((fails+1)); red="${red}$2|$1"$'\n'; }
+          }
 
           for leg in linux-amd64 linux-arm64 windows-amd64 windows-arm64 macos-amd64 macos-arm64; do
-            c=$(conclusion "$leg"); gating=$((gating+1))
+            c=$(conclusion "$leg")
             row "$leg" "$c" "gating"
-            [ "$c" = success ] || fails=$((fails+1))
+            judge "$leg" "$c"
           done
           native=$(result native)
 
           for leg in freebsd-amd64 openbsd-amd64 netbsd-amd64; do
-            gating=$((gating+1))
             if [ "$(bootstrapped "$leg")" = true ]; then
               c=$(result "$leg"); how="gating"
             else
               c=$(result "$leg-retry"); how="gating, retried: attempt 1 ($(result "$leg")) never had a ready guest"
             fi
             row "$leg" "$c" "$how"
-            [ "$c" = success ] || fails=$((fails+1))
+            judge "$leg" "$c"
           done
 
           for leg in freebsd-arm64 openbsd-arm64 netbsd-arm64 container-ubuntu container-alpine container-scratch; do
@@ -658,7 +663,31 @@ jobs:
           done
 
           if [ "$fails" -eq 0 ] && [ "$native" = success ]; then overall=success; else overall=failure; fi
-          summary="e2e: ${overall} -- ${fails} of ${gating} gating legs failing (native matrix: ${native})"
+          # The description is what outlives this run (the janitor deletes it
+          # and its logs), so it names the legs. GitHub refuses more than 140
+          # characters: the verdict and the count come first, only whole names
+          # are added, failures before the other conclusions, and "+N more"
+          # counts the ones that did not fit.
+          summary="e2e: ${overall} -- ${fails} of ${gating} gating legs failing"
+          # A native matrix that did not succeed while none of its legs is
+          # named would otherwise be a failure with no cause.
+          if [ "$native" != success ] && ! grep -qE '\|(linux|windows|macos)-' <<<"$red"; then
+            summary="${summary}; native matrix: ${native}"
+          fi
+          left=$fails; previous=""
+          while IFS='|' read -r state leg; do
+            [ -n "$leg" ] || continue
+            if [ "$state" = "$previous" ]; then part=" ${leg}"
+            elif [ "$state" = failure ]; then part=": ${leg}"
+            else part="; ${state}: ${leg}"
+            fi
+            # Keep room for " +N more" unless this is the last name.
+            reserve=0; [ "$left" -eq 1 ] || reserve=8
+            [ $(( ${#summary} + ${#part} + reserve )) -le 140 ] || break
+            summary="${summary}${part}"; previous=$state; left=$((left-1))
+          done < <(awk -F'|' '$1=="failure"' <<<"$red"
+                   awk -F'|' '$1!="failure"' <<<"$red" | LC_ALL=C sort -s -t'|' -k1,1)
+          [ "$left" -eq 0 ] || summary="${summary} +${left} more"
           {
             echo "## ${summary}"
             echo
