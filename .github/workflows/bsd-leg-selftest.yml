@@ -1,0 +1,92 @@
+# Boots every BSD guest e2e.yml boots and runs .github/bsd-leg in it, with a
+# stand-in for the binary under test: the guest records, the workspace comes
+# back, the runner judges.
+#
+# e2e.yml's own legs cannot run from a branch (their environment is main-only),
+# so this is what shows, before a merge, that a guest release boots with the
+# pinned action and that its capture reaches the runner. It says nothing about
+# the agent: no product file is here.
+#
+# The releases and the action pins below are e2e.yml's. Move them together.
+name: BSD leg self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/bsd-leg-selftest.yml'
+      - '.github/bsd-leg/**'
+
+permissions:
+  contents: read
+
+jobs:
+  refusals:
+    name: on-runner.sh refuses what it must
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/bsd-leg/selftest/refusals.sh
+
+  guest:
+    name: ${{ matrix.guest }} ${{ matrix.arch }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        guest: [FreeBSD 15.1, FreeBSD 14.5, NetBSD 10.1, OpenBSD 7.3, OpenBSD 7.4, OpenBSD 7.5, OpenBSD 7.6, OpenBSD 7.7, OpenBSD 7.8, OpenBSD 7.9, OpenBSD 8.0]
+        exclude:
+          # e2e.yml has no FreeBSD 14 arm64 leg.
+          - { guest: FreeBSD 14.5, arch: aarch64 }
+    steps:
+      # Under the same path as in e2e.yml's legs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Split the guest's name
+        id: guest
+        env:
+          GUEST: ${{ matrix.guest }}
+        run: |
+          echo "os=${GUEST% *}" >> "$GITHUB_OUTPUT"
+          echo "release=${GUEST#* }" >> "$GITHUB_OUTPUT"
+
+      # `uses:` takes no expression, hence three steps with one script.
+      - name: Record in a FreeBSD guest
+        if: steps.guest.outputs.os == 'FreeBSD'
+        uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with: &record
+          usesh: true
+          release: ${{ steps.guest.outputs.release }}
+          arch: ${{ matrix.arch }}
+          copyback: true
+          run: |
+            set -e
+            WS="$(pwd)"
+            uname -a
+            leg="$WS/.bsd-leg/.github/bsd-leg"
+            sh "$leg/in-guest.sh" "$leg/selftest/recorder" "$WS/.bsd-capture" '${{ steps.guest.outputs.release }}'
+            if sh "$leg/in-guest.sh" "$leg/selftest/recorder" /tmp/other 1.0; then
+              echo "::error::in-guest.sh accepted a guest of another release"; exit 1
+            fi
+      - name: Record in a NetBSD guest
+        if: steps.guest.outputs.os == 'NetBSD'
+        uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
+        with: *record
+      - name: Record in an OpenBSD guest
+        if: steps.guest.outputs.os == 'OpenBSD'
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with: *record
+
+      - name: Judge on the runner
+        env:
+          OS: ${{ steps.guest.outputs.os }}
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture "$OS" .bsd-leg/.github/bsd-leg/selftest/validator.sh
