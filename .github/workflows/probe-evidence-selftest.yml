@@ -223,3 +223,7 @@ jobs:
         with:
           leg: ${{ steps.guest.outputs.leg }}
       - *judge
+      - name: Validate a document as the Windows legs do
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/selftest/validate-document.sh bin/supervizio.exe .probe-evidence/out/probe.1.json

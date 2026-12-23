@@ -96,7 +96,10 @@ def main():
     for section in sorted(s for s in set(known) - used if known[s] is not True):
         errors.append(f"gaps.txt: {section} is not a gap on {leg}: remove it")
 
-    for n in ("1", "2", "user"):
+    for n in ("1", "2", "user", "root"):
+        # Only macOS records as a user who may become root.
+        if n == "root" and meta.get("system") != "Darwin":
+            continue
         if n == "user" and ("probe.user" in known or "leg is not root" in meta.get("probe.user", "")):
             continue
         try:
@@ -104,6 +107,8 @@ def main():
             print(f"probe.{n}:", doc)
             if n == "user" and meta.get("system") != "Windows" and doc["uid"] != int(meta["probe.user.uid"]):
                 errors.append("probe.user.json did not run as the unprivileged user")
+            if n == "root" and doc["uid"] != 0:
+                errors.append("probe.root.json did not run as root")
         except ValueError as e:
             errors.append(f"probe.{n}.json: {e}")
         if n != "user" and meta.get(f"probe.{n}.exit") != "0":
@@ -116,6 +121,21 @@ def main():
             errors.append(f"probe.{n}.process.txt does not show the probing process")
         print(text[:1200])
     json.loads(read("inventory.json") or "null")
+    if meta.get("probe.text.exit") != "0" or "for a person to read" not in read("probe.txt"):
+        errors.append("probe.txt does not hold the text form")
+
+    # The shape of the families with log lines, and nothing they hold.
+    shape = read("forensic.txt")
+    print(shape)
+    for want in ("logs.document.logs.data.state: present", "logs.document.logs.data.value.rows: 20000", "firewall.document.firewall.data.ruleset_digest: null",
+                 "firewall.document.firewall.data.rules.state: unavailable", "firewall.document.firewall.data.rules.reason: tool_missing"):
+        if want not in shape.splitlines():
+            errors.append(f"forensic.txt has no {want!r}")
+    if not re.search(r"^logs\.document\.bytes: [1-9][0-9]{6}$", shape, re.M):
+        errors.append("forensic.txt does not give the size of the document")
+    for family in ("logs", "firewall"):
+        if meta.get(f"forensic.{family}.exit") != "0":
+            errors.append(f"forensic.{family} exit is {meta.get(f'forensic.{family}.exit')}")
 
     daemon = read("daemon.txt")
     print(re.sub(r"(0123456789){9,}", "(digits)", daemon)[:6000])
@@ -131,6 +151,8 @@ def main():
     for name in os.listdir(directory):
         if re.search(r"gh[a-z]_[A-Za-z0-9_.-]{16,}", read(name)):
             errors.append(f"{name} holds the shape of a token")
+        if re.search(r"never.to.be.seen", read(name)):
+            errors.append(f"{name} holds the content of a family whose content is never kept")
 
     size = sum(os.path.getsize(os.path.join(directory, f)) for f in os.listdir(directory))
     print(f"{len(os.listdir(directory))} files, {size} bytes, {meta.get('seconds')} s")
