@@ -160,6 +160,8 @@ $sections = [ordered]@{
   'clock.sync'                 = 'w32tm /query /status /verbose; w32tm /query /source'
   '=clock.source'              = '"performance counter: $([Diagnostics.Stopwatch]::Frequency) Hz"'
   '=virtualisation'            = 'Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer, Model, HypervisorPresent, DomainRole; Get-CimInstance Win32_BIOS | Select-Object Manufacturer, SMBIOSBIOSVersion, Version'
+  '=hw.classes'                = 'Get-CimInstance Win32_PnPEntity | Group-Object PNPClass, Status -NoElement | ForEach-Object { "$($_.Count) $($_.Name)" }'
+  'containers'                 = 'if (Get-Command docker -ErrorAction SilentlyContinue) { docker version; docker ps -a; docker images } else { "docker is absent" }'
   '=pci'                       = 'Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE ''PCI%''" | ForEach-Object { "$($_.PNPDeviceID) $($_.Name) $($_.Status)" }'
   '=gpu'                       = 'Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion, Status'
   'services'                   = 'Get-CimInstance Win32_Service | ForEach-Object { "$($_.Name) $($_.State) $($_.StartMode) pid=$($_.ProcessId)" }'

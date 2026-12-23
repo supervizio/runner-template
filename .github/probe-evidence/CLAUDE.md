@@ -84,10 +84,11 @@ there says nothing about the agent.
   `collect.sh` drops a `forensic.txt` with any other line. The self-test's
   stand-in plants a phrase in a document of that kind and fails if any file
   holds it.
-- `kenv -l` (FreeBSD) prints the loader's variables, not a process's.
 
 ## Not recorded
 
+- A temperature on macOS: no command gives one without root, and the hosted
+  runners are virtual machines, where `powermetrics` has none either.
 - `ntp_adjtime(2)` on OpenBSD, which has none, and on Windows, whose clock is in
   `clock.sync`. Elsewhere `clock.adjtime`, or `ntptime` on FreeBSD and NetBSD.
 - Counters no command of the system prints, such as the multicast packets of a

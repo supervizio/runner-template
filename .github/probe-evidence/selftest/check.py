@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BAD = re.compile(
     r"^usage:|\busage: |illegal option|invalid option|unrecognized option|unknown option|bad option|not found"
     r"|unknown oid|is not known|no such (file|key|process|kstat)|permission denied|operation not permitted|cannot |can't "
-    r"|syntax error|keyword|^error: |invalid argument|must be root|does not exist|\(not run|\(killed|not available|ambiguous", re.I)
+    r"|syntax error|keyword|^error: |invalid argument|must be root|does not exist|\(not run|\(killed|not available|ambiguous"
+    r"|unrecognized sampler|environment is unavailable", re.I)
 # What every system must state, whatever its own words for it are.
 TOPICS = ["os.", "cpu.info", "cpu.", "load", "uptime", "memory.", "swap", "interrupts|cpu.times", "filesystems.", "disk.io",
           "network.counters", "network.protocols", "network.socket.owners", "network.routes", "network.neighbours",

@@ -305,10 +305,11 @@ memory.vmstat | cat /proc/vmstat
 memory.zones | cat /proc/zoneinfo
 memory.buddy | cat /proc/buddyinfo
 memory.slab | cat /proc/slabinfo
+memory.features | grep -s . /sys/kernel/mm/ksm/run /sys/kernel/mm/ksm/pages_* /sys/kernel/mm/ksm/full_scans /sys/kernel/mm/transparent_hugepage/* /sys/module/zswap/parameters/* /sys/block/zram*/mm_stat /sys/block/zram*/disksize /dev/null; echo "end of KSM, THP, zswap and zram"
 swap | cat /proc/swaps
 interrupts | cat /proc/interrupts
 softirqs | cat /proc/softirqs
-pressure | grep -s . /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io
+pressure | grep -s . /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io /proc/pressure/irq
 pressure.cgroups | if [ -e /sys/fs/cgroup/cgroup.controllers ]; then find /sys/fs/cgroup -name '*.pressure' -exec grep -s . /dev/null {} +; else echo 'no cgroup v2 at /sys/fs/cgroup'; fi
 filesystems.mounts | cat /proc/self/mountinfo
 filesystems.proc | cat /proc/mounts
@@ -319,15 +320,16 @@ disk.io | cat /proc/diskstats
 disk.partitions | cat /proc/partitions
 disk.filesystems | for f in /proc/fs/xfs/stat /sys/fs/btrfs/*/allocation/*/*_bytes /sys/fs/btrfs/*/allocation/*/bytes_used; do if [ -f "$f" ]; then echo "$f:"; cat "$f"; fi; done; echo "end of XFS and Btrfs"
 =disk.nvme | for f in /sys/class/nvme/*/model /sys/class/nvme/*/firmware_rev /sys/class/nvme/*/state /sys/class/nvme/*/transport /sys/class/nvme/*/cntlid; do if [ -f "$f" ]; then echo "$f:$(cat "$f")"; fi; done; echo "end of NVMe"
-=disk.devices | grep -s . /sys/block/*/size /sys/block/*/ro /sys/block/*/removable /sys/block/*/queue/rotational /sys/block/*/queue/logical_block_size /sys/block/*/device/model /dev/null
+=disk.devices | grep -s . /sys/block/*/size /sys/block/*/ro /sys/block/*/removable /sys/block/*/queue/rotational /sys/block/*/queue/logical_block_size /sys/block/*/queue/physical_block_size /sys/block/*/*/partition /sys/block/*/*/start /sys/block/*/*/size /sys/block/*/*/ro /sys/block/*/device/model /dev/null
 =disk.raid | cat /proc/mdstat
 network.counters | cat /proc/net/dev
 network.addresses | if command -v ip; then ip addr show; else cat /proc/net/fib_trie /proc/net/if_inet6; fi
-network.links | for f in /sys/class/net/*/mtu /sys/class/net/*/operstate /sys/class/net/*/speed /sys/class/net/*/duplex /sys/class/net/*/carrier /sys/class/net/*/flags /sys/class/net/*/address /sys/class/net/*/type /sys/class/net/*/tx_queue_len; do v="$(cat "$f" 2>/dev/null)" || v=unreadable; echo "$f:$v"; done
+network.links | for f in /sys/class/net/*/mtu /sys/class/net/*/operstate /sys/class/net/*/speed /sys/class/net/*/duplex /sys/class/net/*/carrier /sys/class/net/*/carrier_changes /sys/class/net/*/flags /sys/class/net/*/address /sys/class/net/*/type /sys/class/net/*/tx_queue_len; do v="$(cat "$f" 2>/dev/null)" || v=unreadable; echo "$f:$v"; done
 network.statistics | grep -s . /sys/class/net/*/statistics/* /dev/null
 network.protocols | cat /proc/net/snmp /proc/net/netstat
 network.protocols6 | cat /proc/net/snmp6
 network.devices6 | grep -s . /proc/net/dev_snmp6/* /dev/null
+network.stat | for f in /proc/net/stat/* /proc/net/xfrm_stat /proc/net/bonding/*; do if [ -f "$f" ]; then echo "$f:"; cat "$f"; fi; done; echo "end of /proc/net/stat, xfrm and bonding"
 network.sockstat | cat /proc/net/sockstat /proc/net/sockstat6
 network.softnet | cat /proc/net/softnet_stat
 network.conntrack | grep -s . /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max
@@ -335,7 +337,7 @@ network.sockets | for f in tcp tcp6 udp udp6 raw raw6; do echo "$f:"; cat "/proc
 network.unix.count | awk 'END { print NR - 1 }' /proc/net/unix
 network.unix | cat /proc/net/unix
 network.tcp.info | if command -v ss; then ss -t -a -n -i; else echo 'ss is absent'; fi
-network.qdisc | if command -v tc; then tc -s qdisc show; else echo 'tc is absent'; fi
+network.qdisc | if command -v tc; then tc -s qdisc show 2>/dev/null || tc qdisc show; else echo 'tc is absent'; fi
 network.ethtool | if command -v ethtool; then for i in /sys/class/net/*; do i="${i##*/}"; echo "$i:"; ethtool -i "$i" 2>&1; ethtool -S "$i" 2>&1; done; echo "end of ethtool"; else echo 'ethtool is absent'; fi
 network.socket.owners | ls -l /proc/[0-9]*/fd 2>/dev/null | awk '/^\/proc\// { p = $1 } /socket:/ { print p, $NF }'
 network.routes | cat /proc/net/route /proc/net/ipv6_route
@@ -350,8 +352,9 @@ limits.kernel | grep -s . /proc/sys/fs/file-nr /proc/sys/fs/file-max /proc/sys/f
 limits.shell | cat /proc/self/limits; ulimit -a
 limits.hard | ulimit -H -a
 limits.sysctls | grep -s . /proc/sys/net/core/somaxconn /proc/sys/vm/max_map_count /proc/sys/kernel/hung_task_* /proc/sys/kernel/tainted /proc/sys/kernel/osrelease /proc/sys/kernel/task_delayacct /proc/sys/kernel/perf_event_paranoid /proc/sys/net/ipv6/conf/all/hop_limit /proc/sys/net/netfilter/nf_conntrack_buckets
+limits.cgroup.controllers | cat /proc/cgroups
 limits.cgroup | cat /proc/self/cgroup; grep -s . /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/cpu.weight /sys/fs/cgroup/memory.* /sys/fs/cgroup/pids.* /sys/fs/cgroup/io.* /sys/fs/cgroup/cpuset.*
-sensors | grep -s . /sys/class/thermal/*/type /sys/class/thermal/*/temp /sys/class/thermal/*/cur_state /sys/class/hwmon/hwmon*/name /sys/class/hwmon/hwmon*/*_input /dev/null
+sensors | grep -s . /sys/class/thermal/*/type /sys/class/thermal/*/temp /sys/class/thermal/*/cur_state /sys/class/thermal/*/max_state /sys/class/hwmon/hwmon*/name /sys/class/hwmon/hwmon*/*_input /dev/null
 power | grep -s . /sys/class/power_supply/*/type /sys/class/power_supply/*/online /sys/class/power_supply/*/status /sys/class/power_supply/*/capacity /dev/null
 users | who; echo "logged in: $(who | wc -l)"
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
@@ -359,10 +362,13 @@ clock.source | grep -s . /sys/devices/system/clocksource/clocksource0/current_cl
 clock.sync | if command -v timedatectl; then timedatectl show; timedatectl show-timesync 2>/dev/null; fi; if command -v chronyc; then chronyc -n tracking; fi; if command -v adjtimex; then adjtimex; fi
 clock.adjtime | if command -v perl; then perl @TMP@/adjtime.pl; elif command -v python3; then python3 -I @TMP@/adjtime.py; elif command -v adjtimex; then adjtimex; else echo 'no perl, python3 or adjtimex'; fi
 virtualisation | if command -v systemd-detect-virt; then systemd-detect-virt; fi; grep -s . /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/bios_vendor /sys/hypervisor/type; grep -c '^flags.* hypervisor' /proc/cpuinfo; for f in /.dockerenv /run/.containerenv; do if [ -e "$f" ]; then echo "$f exists"; else echo "$f is absent"; fi; done
-ipc | cat /proc/sysvipc/shm /proc/sysvipc/sem /proc/sysvipc/msg; grep -s . /proc/sys/kernel/shmmax /proc/sys/kernel/shmmni /proc/sys/kernel/sem /proc/sys/kernel/msgmni
-=pci | grep -s . /sys/bus/pci/devices/*/vendor /sys/bus/pci/devices/*/device /sys/bus/pci/devices/*/class /dev/null
+ipc | cat /proc/sysvipc/shm /proc/sysvipc/sem /proc/sysvipc/msg; grep -s . /proc/sys/kernel/shmmax /proc/sys/kernel/shmall /proc/sys/kernel/shmmni /proc/sys/kernel/sem /proc/sys/kernel/msgmni
+=pci | grep -s . /sys/bus/pci/devices/*/vendor /sys/bus/pci/devices/*/device /sys/bus/pci/devices/*/class /sys/bus/pci/devices/*/*_link_speed /sys/bus/pci/devices/*/*_link_width /dev/null
 services | if command -v systemctl; then systemctl list-units --type=service --all --no-pager --plain --no-legend; elif command -v rc-status; then rc-status -a; else for f in /etc/init.d /etc/sv /etc/dinit.d; do if [ -d "$f" ]; then ls -d "$f"/*; else echo "$f is absent"; fi; done; fi
 services.details | if command -v systemctl; then systemctl show --type=service --all --no-pager -p Id,Type,LoadState,ActiveState,SubState,UnitFileState,Result,MainPID,NRestarts,ExecMainStatus,ExecMainCode,ActiveEnterTimestamp,ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic,MemoryCurrent,MemoryPeak,MemoryMax,CPUUsageNSec,TasksCurrent,TasksMax,IOReadBytes,IOWriteBytes,IPIngressBytes,IPEgressBytes,ControlGroup,WatchdogUSec; else echo 'systemctl is absent'; fi
+=os.reboot | for f in /run/reboot-required /run/reboot-required.pkgs /var/run/reboot-required; do if [ -e "$f" ]; then echo "$f:"; cat "$f"; fi; done; if [ -d /lib/modules ]; then ls /lib/modules; else echo '/lib/modules is absent'; fi; uname -r
+=os.libc | ldd --version 2>&1 | head -2; if command -v systemctl; then systemctl --version | head -1; systemctl is-system-running; fi; echo "end of the C library and systemd"
+=cpu.isolated | for f in /sys/devices/system/cpu/isolated /sys/devices/system/cpu/nohz_full; do if [ -e "$f" ]; then echo "$f:$(cat "$f")"; fi; done; echo "end of isolated processors"
 services.supervisors | for d in /proc/[0-9]*; do case "$(cat "$d/comm" 2>/dev/null)" in runsvdir | s6-svscan | dinit) echo "$d: $(tr '\0' ' ' 2>/dev/null < "$d/cmdline")" ;; esac; done; echo "end of runsvdir, s6-svscan and dinit"
 services.dinit | if command -v dinitctl; then dinitctl list; else echo 'dinitctl is absent'; fi
 services.s6 | if command -v s6-svstat; then for s in /run/service/* /run/service/*/log /etc/service/* /var/service/*; do if [ -d "$s" ]; then echo "$s: $(s6-svstat "$s" 2>&1)"; fi; done; else echo 's6-svstat is absent'; fi
@@ -428,7 +434,7 @@ users | who -a; w -n
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
 clock.sync | ntptime; sysctl kern.timecounter
 =virtualisation | sysctl kern.vm_guest security.jail.jailed; kenv -q | grep '^smbios.system'
-=boot.loader | kenv -l
+=boot.loader | kenv -q | grep -E '^(boot_.*|bootfile|kernel|kernelname|kernel_options|loaddev|currdev|console|vfs.root.mountfrom)='
 ipc | ipcs -a; sysctl kern.ipc.shmmax kern.ipc.shmmni kern.ipc.semmni kern.ipc.semmns kern.ipc.msgmni kern.ipc.msgtql
 =pci | pciconf -l
 pci.links | pciconf -l -c
@@ -469,7 +475,7 @@ filesystems.bytes | df -k -i
 disk.io | iostat -I -D
 disk.io.detail | systat -b iostat
 =disk.devices | sysctl hw.disknames hw.diskcount
-disk.raid | bioctl softraid0
+disk.raid | bioctl softraid0; echo 'end of softraid volumes'
 network.interfaces | ifconfig -A
 network.counters.bytes | netstat -i -b -n
 network.counters.packets | netstat -i -n
@@ -536,6 +542,8 @@ disk.io | iostat -I -x
 disk.io.detail | iostat -I -D
 =disk.devices | sysctl hw.disknames; drvctl -l
 =hw.tree | drvctl -l -t
+=os.distro | cat /etc/release
+=cpu.sets | psrset; cpuctl list
 network.interfaces | ifconfig -a -v
 network.counters.bytes | netstat -i -b -n
 network.counters.packets | netstat -i -d -n
@@ -603,6 +611,7 @@ network.sockets | netstat -a -n -v
 network.socket.owners | sudo -n lsof -nP -i
 network.routes | netstat -r -n
 network.routes.all | netstat -r -n -a
+network.filter | sudo -n pfctl -s info
 network.neighbours | arp -a -n; ndp -a -n
 =network.ports | networksetup -listallhardwareports
 =network.forwarding | sysctl net.inet.ip.forwarding net.inet6.ip6.forwarding net.inet.ip.ttl net.inet6.ip6.hlim
@@ -614,7 +623,6 @@ limits.kernel | sysctl kern.maxproc kern.maxprocperuid kern.maxfiles kern.maxfil
 limits.shell | ulimit -a; launchctl limit
 limits.hard | ulimit -H -a
 sensors | pmset -g therm
-sensors.smc | sudo -n powermetrics -n 1 -i 200 -s smc
 power | pmset -g batt; pmset -g ac; ioreg -r -c AppleSmartBattery -w 0
 users | who -a; w
 clock.time | date -u '+%Y-%m-%dT%H:%M:%SZ %s'; date '+%Z %z'
