@@ -5859,7 +5859,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # THE OPENBSD WINDOW, AS A LIST, AND IT IS SEVEN RELEASES WIDE. Not a
+        # THE OPENBSD WINDOW, AS A LIST, AND IT IS EIGHT RELEASES WIDE. Not a
         # version to tidy up, and not a number anyone guessed.
         #
         # OpenBSD supports the two most recent releases and guarantees nothing
@@ -5894,11 +5894,14 @@ jobs:
         # 7.2 IS NOT HERE and was not measured -- vmactions carries a conf for
         # it, the grid above stops at 7.3. Absent, not refused.
         #
-        # WHEN 8.0 SHIPS: append it, and move agent's build sysroot only if the
+        # 8.0 (released 2026-10-20) is not in the grid above, which predates it.
+        #
+        # WHEN A RELEASE SHIPS: append it (the pinned openbsd-vm needs its conf),
+        # and move agent's build sysroot only if the
         # FLOOR moves. The floor and this list travel together: if the sysroot
         # leads the list nothing tests what ships, and if the list leads the
         # sysroot the leg tests a system we never claimed.
-        release: ['7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9']
+        release: ['7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9', '8.0']
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
       # this job runs in the private-source environment (the only place the
@@ -6078,7 +6081,7 @@ jobs:
           persist-credentials: false
 
       - name: Install, probe, supervise and uninstall in an OpenBSD guest
-        uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
           usesh: true
           # `run:` executes INSIDE the guest over ssh, and ssh forwards no
@@ -6686,7 +6689,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # THE OPENBSD SUPPORT WINDOW, AS A LIST -- the same seven releases, and
+        # THE OPENBSD SUPPORT WINDOW, AS A LIST -- the same eight releases, and
         # the same rule, as the amd64 leg. Not a version to tidy up.
         #
         # OpenBSD supports the two most recent releases and guarantees nothing
@@ -6696,7 +6699,7 @@ jobs:
         # on proves nothing: the amd64 leg ran 7.9 on 7.9 and was green for
         # months while its package started on 7.9 and nowhere else.
         #
-        # Seven releases because the binary is STATIC and linked against the
+        # Eight releases because the binary is STATIC and linked against the
         # 7.8 sysroot, and each cell measures that it starts, probes and
         # supervises on its release -- on this arch, not inferred from amd64.
         # 7.3 is the floor because it is the oldest aarch64 release the pinned
@@ -6713,11 +6716,11 @@ jobs:
         # grid). agent's .github/workflows/CLAUDE.md has the whole argument.
         #
         # Every guest is TCG-emulated and a cell still takes about six minutes;
-        # the seven run side by side.
+        # the eight run side by side.
         #
-        # WHEN 8.0 SHIPS: append it. agent's sysroot moves only when a cell
+        # WHEN A RELEASE SHIPS: append it. agent's sysroot moves only when a cell
         # here refuses the binary.
-        release: ['7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9']
+        release: ['7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9', '8.0']
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
       # this job runs in the private-source environment (the only place the
@@ -6865,7 +6868,7 @@ jobs:
           persist-credentials: false
 
       - name: Install, probe, supervise and uninstall in an OpenBSD arm64 guest
-        uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
           usesh: true
           # aarch64 guest on an x86_64 HOST, for the reason the freebsd-arm64

@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64, aarch64]
-        guest: [FreeBSD 15.1, FreeBSD 14.5, NetBSD 10.1, OpenBSD 7.3, OpenBSD 7.4, OpenBSD 7.5, OpenBSD 7.6, OpenBSD 7.7, OpenBSD 7.8, OpenBSD 7.9]
+        guest: [FreeBSD 15.1, FreeBSD 14.5, NetBSD 10.1, OpenBSD 7.3, OpenBSD 7.4, OpenBSD 7.5, OpenBSD 7.6, OpenBSD 7.7, OpenBSD 7.8, OpenBSD 7.9, OpenBSD 8.0]
         exclude:
           # e2e.yml has no FreeBSD 14 arm64 leg.
           - { guest: FreeBSD 14.5, arch: aarch64 }
@@ -83,7 +83,7 @@ jobs:
         with: *record
       - name: Record in an OpenBSD guest
         if: steps.guest.outputs.os == 'OpenBSD'
-        uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with: *record
 
       - name: Judge on the runner
