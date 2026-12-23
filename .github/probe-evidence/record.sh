@@ -38,10 +38,25 @@ trap 'rm -rf "$tmp"' EXIT
 
 # --- Time --------------------------------------------------------------------
 # Every command has a limit, and the whole recording has one: past it, what is
-# left is recorded as not run.
-if [ "${PE_SLOW:-0}" = 1 ]; then cmd_limit=30 agent_limit=60 total=210; else cmd_limit=10 agent_limit=30 total=90; fi
+# left is recorded as not run. The steps run in order of value, so that only the
+# least useful ones can be left. One --probe takes 1 s on most systems and over
+# 30 s on an Intel Mac.
+if [ "${PE_SLOW:-0}" = 1 ]; then cmd_limit=30 agent_limit=90 total=300; else cmd_limit=10 agent_limit=60 total=180; fi
 now() { date +%s; }
 deadline=$(($(now) + total))
+took=0 # seconds the first document took
+# allowed <seconds>: that, or what is left when it is less.
+allowed() {
+  left=$((deadline - $(now)))
+  if [ "$left" -lt "$1" ]; then echo "$left"; else echo "$1"; fi
+}
+# room <step>: is there time for one more run of the agent? Says so when not.
+room() {
+  left="$(allowed "$total")"
+  [ "$left" -lt $((took + 5)) ] || return 0
+  note "$1" "not run: $left s left, the first document took $took s"
+  return 1
+}
 
 cat > "$tmp/limit.pl" <<'EOF'
 # macOS has no timeout(1). Kills the command's whole process group.
@@ -87,7 +102,8 @@ limited_sh() {
 # BusyBox's timeout leaves its watcher asleep until the limit, long after the
 # command is done: dozens of processes the probe would count. Ours are ended
 # after each command.
-case "$(readlink -f "$(command -v timeout)" 2>/dev/null)" in *busybox*) watchers=1 ;; *) watchers=0 ;; esac
+# Asked by its help text: a BusyBox shell may run the applet with no file at all.
+case "$(timeout --help 2>&1)" in *BusyBox*) watchers=1 ;; *) watchers=0 ;; esac
 end_watchers() {
   [ "$watchers" = 1 ] || return 0
   # shellcheck disable=SC2013 # one path a word
@@ -128,8 +144,7 @@ publish() { redact < "$tmp/$1" > "$out/$1" 2>/dev/null || rm -f "$out/$1"; }
 # exit code. A command killed at its limit exits 137.
 section() {
   printf '### %s | %s\n' "$1" "$2"
-  left=$((deadline - $(now))) lim="${3:-$cmd_limit}"
-  [ "$left" -ge "$lim" ] || lim="$left"
+  lim="$(allowed "${3:-$cmd_limit}")"
   if [ "$lim" -le 0 ]; then
     printf '(not run: the time allowed for the recording is spent)\n### exit 124\n'
     return 0
@@ -138,7 +153,10 @@ section() {
   rc=$?
   end_watchers
   if [ -s "$tmp/section" ]; then
-    awk '{ n += length($0) + 1; if (n > 400000) { print "(cut at 400000 bytes)"; exit } print }' "$tmp/section"
+    # By bytes, not lines: the daemon's /probe answers 300 kB on one line.
+    dd if="$tmp/section" bs=1000 count=2000 2>/dev/null
+    [ -z "$(tail -c 1 "$tmp/section")" ] || echo
+    [ "$(wc -c < "$tmp/section")" -le 2000000 ] || echo "(cut at 2000000 bytes)"
   else
     echo '(no output)'
   fi
@@ -602,7 +620,8 @@ shell="$(command -v sh)"
 # probe <n>: the agent's document, its stderr apart, and what the system said of
 # the probing process itself, the only one a one-shot probe details.
 probe() {
-  note "probe.$1.start" "$(now)"
+  agent="$(allowed "$agent_limit")" since="$(now)"
+  note "probe.$1.start" "$since"
   start "probe.$1" "$bin" --probe
   waited=0
   : > "$tmp/probe.$1.process.txt"
@@ -615,14 +634,15 @@ probe() {
   while [ ! -f "$tmp/probe.$1.rc" ]; do
     p="$(cat "$tmp/probe.$1.pid" 2>/dev/null)"
     if [ -n "$p" ]; then
-      if [ "$waited" -ge "$agent_limit" ]; then kill -9 "$p" 2>/dev/null; note "probe.$1.killed" "after ${agent_limit}s"; fi
+      if [ "$waited" -ge "$agent" ]; then kill -9 "$p" 2>/dev/null; note "probe.$1.killed" "after ${agent}s"; fi
       [ "$waited" -ge 5 ] || section "probe.process.${waited}s" "$(printf '%s\n' "$sample" | sed "s/@PID@/$p/g")" >> "$tmp/probe.$1.process.txt"
     fi
     sleep 1
     waited=$((waited + 1))
-    [ "$waited" -le $((agent_limit + 5)) ] || break
+    [ "$waited" -le $((agent + 5)) ] || break
   done
   note "probe.$1.end" "$(now)"
+  [ "$1" != 1 ] || took=$(($(now) - since))
   note "probe.$1.exit" "$(cat "$tmp/probe.$1.rc" 2>/dev/null || echo unknown)"
   mv "$tmp/probe.$1.stdout" "$tmp/probe.$1.json"
   mv "$tmp/probe.$1.stderr" "$tmp/probe.$1.err"
@@ -644,15 +664,18 @@ as_nobody() {
 # The same probe as nobody, through whatever the base system has to become it.
 probe_user() {
   [ "$(id -u)" = 0 ] || { note probe.user "not run: the leg is not root, probe.1 is already unprivileged"; return; }
+  room probe.user || return
   echo 'id -u' > "$tmp/whoami.sh"
-  printf 'cd / && exec "%s" --probe\n' "$bin" > "$tmp/probe.sh"
+  # A copy: the packages install the binary for root and its group only.
+  cp "$bin" "$tmp/supervizio" && chmod 755 "$tmp/supervizio"
+  printf 'cd / && exec "%s" --probe\n' "$tmp/supervizio" > "$tmp/probe.sh"
   chmod 755 "$tmp"; chmod 644 "$tmp/whoami.sh" "$tmp/probe.sh"
   for how in setpriv su-s su-m su; do
     who="$(cd / && as_nobody "$how" 10 "$tmp/whoami.sh" 2>/dev/null < /dev/null | tail -1)"
     case "$who" in '' | 0 | *[!0-9]*) continue ;; esac
     note probe.user.method "$how"
     note probe.user.uid "$who"
-    (cd / && as_nobody "$how" "$agent_limit" "$tmp/probe.sh") > "$tmp/probe.user.json" 2> "$tmp/probe.user.err" < /dev/null
+    (cd / && as_nobody "$how" "$(allowed "$agent_limit")" "$tmp/probe.sh") > "$tmp/probe.user.json" 2> "$tmp/probe.user.err" < /dev/null
     note probe.user.exit "$?"
     [ -s "$tmp/probe.user.json" ] && publish probe.user.json
     publish probe.user.err
@@ -662,7 +685,8 @@ probe_user() {
 }
 
 inventory() {
-  limited "$agent_limit" "'$bin' --inventory all" > "$tmp/inventory.json" 2> "$tmp/inventory.err" < /dev/null
+  room inventory || return
+  limited "$(allowed "$agent_limit")" "'$bin' --inventory all" > "$tmp/inventory.json" 2> "$tmp/inventory.err" < /dev/null
   note inventory.exit "$?"
   [ -s "$tmp/inventory.json" ] && publish inventory.json
   publish inventory.err
@@ -671,13 +695,16 @@ inventory() {
 # http <path>: the exact command that prints status line, headers and body of
 # GET <path>, with what the base system has. HTTP/1.0, so the body comes whole.
 http() {
-  url="$1" req="printf 'GET $1 HTTP/1.0\\r\\n\\r\\n'"
-  if command -v curl > /dev/null 2>&1; then printf '%s\n' "curl -sS -i --max-time 15 http://127.0.0.1:$port$url"
-  elif command -v nc > /dev/null 2>&1; then printf '%s\n' "$req | nc -w 15 127.0.0.1 $port"
+  # A slow system's /probe takes as long as its --probe does.
+  url="$1" wait=15
+  [ "$wait" -ge $((took + 10)) ] || wait=$((took + 10))
+  req="printf 'GET $1 HTTP/1.0\\r\\n\\r\\n'"
+  if command -v curl > /dev/null 2>&1; then printf '%s\n' "curl -sS -i --max-time $wait http://127.0.0.1:$port$url"
+  elif command -v nc > /dev/null 2>&1; then printf '%s\n' "$req | nc -w $wait 127.0.0.1 $port"
   elif command -v bash > /dev/null 2>&1; then printf '%s\n' "bash -c \"exec 3<>/dev/tcp/127.0.0.1/$port && $req >&3 && cat <&3\""
   elif command -v perl > /dev/null 2>&1; then
     printf '%s\n' "perl -MIO::Socket::INET -e '\$s = IO::Socket::INET->new(\"127.0.0.1:$port\") or die \"connect: \$!\"; print \$s \"GET $url HTTP/1.0\\r\\n\\r\\n\"; print while <\$s>'"
-  elif command -v telnet > /dev/null 2>&1; then printf '%s\n' "{ $req; sleep 4; } | telnet 127.0.0.1 $port"
+  elif command -v telnet > /dev/null 2>&1; then printf '%s\n' "{ $req; sleep $((took + 4)); } | telnet 127.0.0.1 $port"
   else printf '%s\n' "wget -S -O - http://127.0.0.1:$port$url"
   fi
 }
@@ -720,7 +747,7 @@ EOF
     sleep 8
     if [ -f "$tmp/daemon.rc" ]; then echo "exited with $(cat "$tmp/daemon.rc") within 10 s"; else echo "running after 10 s"; fi
     echo "### exit 0"
-    for path in /health /probe /metrics; do section "http$path" "$(http "$path")" 20; done
+    for path in /health /probe /metrics; do section "http$path" "$(http "$path")" $((took + 20)); done
     pid="$(cat "$tmp/daemon.pid" 2>/dev/null || echo 0)"
     "${sys}_detail" | table detail
     echo "### daemon.stop | kill -TERM $pid"
@@ -762,16 +789,19 @@ note uid "$(id -u)"
 note user "$(id)"
 note limiter "$limiter"
 note slow "${PE_SLOW:-0}"
+# shellcheck disable=SC2012 # the mode and the owner, as the system words them
+note binary.mode "$(ls -lL "$bin" | awk '{ print $1, $3, $4; exit }')"
 note version "$(limited 20 "'$bin' --version" 2>&1 < /dev/null | head -1)"
 
+# In order of value: one document between two readings, the daemon, then the
+# second document (ten seconds and more after the first), the rest.
 truth before
 probe 1
 truth after
-sleep 5
-probe 2
+daemon
+room probe.2 && probe 2
 probe_user
 inventory
-daemon
 
 note seconds "$(($(now) - began))"
 echo "probe evidence for $leg, recorded in $(($(now) - began)) s:"

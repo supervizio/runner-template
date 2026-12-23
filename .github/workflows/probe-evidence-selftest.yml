@@ -79,7 +79,8 @@ jobs:
             set -e
             mkdir -p /usr/local/bin
             cp bin/supervizio /usr/local/bin/supervizio
-            chmod 755 /usr/local/bin/supervizio
+            # As the packages install it: not for everyone.
+            chmod 750 /usr/local/bin/supervizio
             PE_SLOW=${{ matrix.arch == 'aarch64' && '1' || '0' }} sh .probe-evidence/.github/probe-evidence/record.sh \
               /usr/local/bin/supervizio .probe-evidence/out '${{ steps.guest.outputs.leg }}'
       - if: steps.guest.outputs.os == 'netbsd'
@@ -177,7 +178,7 @@ jobs:
           (cd .probe-evidence/.github/probe-evidence/selftest/standin && CGO_ENABLED=0 go build -o "$GITHUB_WORKSPACE/ctx/supervizio" .)
           base="$IMAGE"
           [ "$IMAGE" = scratch ] || base="$IMAGE:latest"
-          printf 'FROM %s\nCOPY supervizio /usr/local/bin/supervizio\nENTRYPOINT ["/usr/local/bin/supervizio", "--version"]\n' "$base" > ctx/Dockerfile
+          printf 'FROM %s\nCOPY --chmod=750 supervizio /usr/local/bin/supervizio\nENTRYPOINT ["/usr/local/bin/supervizio", "--version"]\n' "$base" > ctx/Dockerfile
           docker build -q -t "standin:$IMAGE" ctx
           file -L "$(command -v busybox)"
           .probe-evidence/.github/probe-evidence/in-image.sh "standin:$IMAGE" /usr/local/bin/supervizio .probe-evidence/out "$leg"

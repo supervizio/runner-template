@@ -118,7 +118,9 @@ def main():
     json.loads(read("inventory.json") or "null")
 
     daemon = read("daemon.txt")
-    print(daemon[:6000])
+    print(re.sub(r"(0123456789){9,}", "(digits)", daemon)[:6000])
+    if not re.search(r"stand-in: no probe (0123456789){45000} end of body", daemon):
+        errors.append("daemon.txt does not hold the whole body of /probe")
     for want in (r"HTTP/1\.[01] 200", r'"status":"ok"', r"HTTP/1\.[01] 500", r"stand-in: no probe", r"HTTP/1\.[01] 404", r"stopped: ", r"service processes left: none"):
         if not re.search(want, daemon):
             errors.append(f"daemon.txt has no {want!r}")
@@ -132,6 +134,16 @@ def main():
 
     size = sum(os.path.getsize(os.path.join(directory, f)) for f in os.listdir(directory))
     print(f"{len(os.listdir(directory))} files, {size} bytes, {meta.get('seconds')} s")
+    if "binary.mode" not in meta:
+        errors.append("meta.txt does not give the mode of the binary")
+    if meta.get("system") == "Windows" and meta.get("probe.user.admin") != "no":
+        errors.append("probe.user ran as an administrator")
+    if "recorder.error" in meta:
+        errors.append(f"a step of the recorder failed: {meta['recorder.error']}")
+    waiting = re.findall(r"^\d+ \(timeout\) [^Z]", read("truth.after.txt"), re.M)
+    if len(waiting) > 2:
+        errors.append(f"{len(waiting)} watchers of BusyBox's timeout are left: the probe counts them")
+    # Far under the limits of record.sh: the stand-in is quick.
     limit = 210 if meta.get("slow") == "1" else 90
     if int(meta.get("seconds", 999)) > limit:
         errors.append(f"the recording took {meta.get('seconds')} s, over {limit}")
