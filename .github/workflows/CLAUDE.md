@@ -29,6 +29,7 @@ of it is what anyone works on.
 | `validate-release-doorbell.yml` | `workflow_run` on `validate-release` | Posts a commit status on the validated private commit so the private side wakes and builds the receipt. The lane's only credential (a kodflow-ci App token, in the `private-source` environment). |
 | `release-contract-proof.yml` | push to `main` on its own path, `workflow_dispatch` | Measures, on real GitHub objects, the behaviours the release contract relies on, and fails if one of them changes. Never runs on a branch push: its jobs hold `contents: write`. |
 | `qemu-vm-selftest.yml` | push on its own paths | Exercises `.github/actions/qemu-vm` against the upstream cloud images the Linux legs use, before those legs depend on it. |
+| `bsd-leg-selftest.yml` | push on its own paths, `workflow_dispatch` | Boots every BSD guest `e2e.yml` boots and runs `.github/bsd-leg` in it with a stand-in binary, before those legs depend on it; also asserts what `on-runner.sh` must refuse. |
 | `openbsd-abi-proof.yml` | push on its own path | Runs the OpenBSD link shape across releases and link modes, to answer which OpenBSD binary runs where by executing it. |
 | `dinit-container-proof.yml` | push on its own paths | Proves dinit coverage needs no VM: a Chimera rootfs makes a container where dinit is really PID 1, a service in `/etc/dinit.d` starts, and apk-tools 3 still installs nfpm's v2 `.apk`. |
 | `init-swap-proof.yml` | push on its own path | Why a systemd-built Debian CLOUD IMAGE cannot be converted to SysVinit. It does **not** mean `debian-sysvinit` needs a VM: see `bench-leg-substrates-proof.yml`. |
@@ -103,7 +104,11 @@ the 26.04 labels yet; `.github/actionlint.yaml` lists them.
   {gentoo,nixos}-container-<arch>` and the scenario battery. Status contexts:
   `e2e/vm/{gentoo-portage,nixos-nix}` (amd64), `e2e/linux-arm64/...` (arm64).
 - **BSD legs** run under QEMU through `vmactions/*-vm`, pinned to a release; arm64
-  guests are emulated (TCG) and slow.
+  guests are emulated (TCG) and slow. They install nothing from a package
+  mirror: the guest records `--probe`, and `validate-probe.sh` judges it on the
+  runner, which has jq (`.github/bsd-leg/CLAUDE.md`). OpenBSD deletes the
+  packages of a release about a year after it ships, and four of the releases
+  tested here are past that.
 - **illumos and Solaris: `e2e-illumos-amd64`, `e2e-solaris-amd64`** (release
   legs `illumos/amd64`, `solaris/amd64`). A stock OmniOS r151054 and a stock
   Oracle Solaris 11.4 guest (`vmactions/omnios-vm`, `vmactions/solaris-vm`, no
@@ -227,14 +232,16 @@ step drops its repository or permission scope.
 ## Upstream images: pinned hash or signature
 
 A VM leg boots an upstream cloud image and gives it a root shell, so the image
-is always verified. Alpine, Debian, Fedora and Arch publish each build under its
+is always verified. Alpine, Debian and Fedora publish each build under its
 own name and keep it: those are pinned by sha256/sha512. openSUSE rebuilds in
-place and keeps only the newest build, and Rocky moves each build out of `pub/`
-at the next point release, so any pin goes stale (openSUSE's did on 2026-09-24:
+place and keeps only the newest build, Rocky moves each build out of `pub/`
+at the next point release, and Arch deletes a build after about three months, so
+any pin goes stale (openSUSE's did on 2026-09-24:
 `e2e/vm/opensuse-zypper` went red on every agent PR, the agent not involved).
-Those two legs resolve the current build with
+Those three legs resolve the current build with
 `.github/actions/qemu-vm/resolve-image.sh`, and qemu-vm takes its sha256 from
-the checksum file the distribution signs, after `gpgv` proves the signer is the
+the checksum file the distribution signs (openSUSE, Rocky) or checks the
+signature on the image itself (Arch), after `gpgv` proves the signer is the
 key in `.github/keys/` whose fingerprint the workflow pins. See
 `.github/keys/CLAUDE.md`.
 

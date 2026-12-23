@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stand-in for the binary under test: answers --probe with JSON naming the
+# system it ran on, so the runner can tell a guest's answer from its own.
+[ "$*" = "--probe" ] || exit 64
+printf '{"kernel":"%s","release":"%s","machine":"%s","escaped":"a\\\\x2db"}\n' "$(uname -s)" "$(uname -r)" "$(uname -m)"

@@ -5453,7 +5453,14 @@ jobs:
           }
           mv "bin/supervizio-freebsd-amd64" bin/supervizio
 
-      - name: Install, validate and uninstall in a freebsd guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in a freebsd guest
         uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
         with:
           usesh: true
@@ -5466,8 +5473,8 @@ jobs:
           # that window. It happens to equal the action's default today --
           # pinned anyway, so the default moving does not move this leg.
           release: '15.1'
-          copyback: false
-          prepare: pkg install -y jq
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
             WS="$(pwd)"
@@ -5482,9 +5489,8 @@ jobs:
             [ -x /usr/local/bin/supervizio ] || { echo "binary not installed"; exit 1; }
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh" /usr/local/bin/supervizio \
-              || { echo "::error::validate-probe.sh failed"; exit 1; }
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '15.1'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
@@ -5499,6 +5505,11 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture FreeBSD e2e/validate-probe.sh
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -5605,7 +5616,14 @@ jobs:
           }
           mv "bin/supervizio-freebsd-amd64" bin/supervizio
 
-      - name: Install, validate and uninstall in a FreeBSD 14 guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in a FreeBSD 14 guest
         uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
         with:
           usesh: true
@@ -5614,8 +5632,8 @@ jobs:
           # to 14.5 (EoL 2027-06-30) ahead of 14.4's end-of-life, so this
           # guest did too. v1.5.8 ships conf/14.5.conf.
           release: '14.5'
-          copyback: false
-          prepare: pkg install -y jq
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
             WS="$(pwd)"
@@ -5630,9 +5648,8 @@ jobs:
             [ -x /usr/local/bin/supervizio ] || { echo "binary not installed"; exit 1; }
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh" /usr/local/bin/supervizio \
-              || { echo "::error::validate-probe.sh failed"; exit 1; }
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '14.5'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
@@ -5647,6 +5664,11 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture FreeBSD e2e/validate-probe.sh
 
       - name: Report status (result)
         # !cancelled(), as in `report`'s final status: a run superseded by
@@ -5760,7 +5782,14 @@ jobs:
           }
           mv "bin/supervizio-netbsd-amd64" bin/supervizio
 
-      - name: Install, validate and uninstall in a netbsd guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in a netbsd guest
         uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
         with:
           usesh: true
@@ -5769,8 +5798,8 @@ jobs:
           # with no diff. expected-matrix.json expects "NetBSD 10\\.1"; the action now defaults to 11.0, a different MAJOR.
           # The action's default here is 11.0.
           release: '10.1'
-          copyback: false
-          prepare: /usr/sbin/pkg_add jq
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
             WS="$(pwd)"
@@ -5785,9 +5814,8 @@ jobs:
             [ -x /usr/local/bin/supervizio ] || { echo "binary not installed"; exit 1; }
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh" /usr/local/bin/supervizio \
-              || { echo "::error::validate-probe.sh failed"; exit 1; }
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '10.1'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
@@ -5802,6 +5830,11 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture NetBSD e2e/validate-probe.sh
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -6037,7 +6070,14 @@ jobs:
           echo "packaged binary: x86-64, no NEEDED, no PT_INTERP"
           rm -rf usr
 
-      - name: Install, validate and uninstall in an OpenBSD guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in an OpenBSD guest
         uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
         with:
           usesh: true
@@ -6055,36 +6095,8 @@ jobs:
           # coverage with no diff) and that ONE pin is never enough, because a
           # leg testing its own build release proves nothing.
           release: ${{ matrix.release }}
-          copyback: false
-          # jq, for validate-probe.sh. cdn.openbsd.org carries packages for
-          # the CURRENT releases only -- 7.7 upward as of 2026-09-21, checked --
-          # and every older release answers "no such dir" there, while
-          # ftp.eu.openbsd.org keeps the archive. The default is tried first so
-          # the common case stays on the fast mirror and only the old releases
-          # in this matrix pay for the fallback.
-          #
-          # The fallback is chained on `command -v jq` and NOT on pkg_add's exit
-          # status, because pkg_add EXITS 0 after printing
-          #
-          #   https://cdn.openbsd.org/pub/OpenBSD/7.6/packages/amd64/: no such dir
-          #   Can't find jq
-          #
-          # A `pkg_add ... || fallback` therefore never fires, the guest runs
-          # without jq, and validate-probe.sh reports "[FAIL] Invalid JSON
-          # output" -- blaming the probe for a missing tool. Measured, run
-          # 35573521913. Test the outcome, never the exit code, and fail loudly
-          # when neither mirror served it.
-          prepare: |
-            pkg_add -I jq || true
-            if ! command -v jq >/dev/null 2>&1; then
-              echo https://ftp.eu.openbsd.org/pub/OpenBSD > /etc/installurl
-              pkg_add -I jq || true
-            fi
-            if ! command -v jq >/dev/null 2>&1; then
-              echo "::error::jq is not installed and no mirror served it - validate-probe.sh cannot run" >&2
-              exit 1
-            fi
-            jq --version
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
             WS="$(pwd)"
@@ -6196,8 +6208,8 @@ jobs:
             # successful install proves nothing on its own.
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh"
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '${{ matrix.release }}'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
@@ -6206,6 +6218,11 @@ jobs:
             echo "=== Uninstall ==="
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture OpenBSD e2e/validate-probe.sh
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -6316,7 +6333,14 @@ jobs:
           }
           mv "bin/supervizio-freebsd-arm64" bin/supervizio
 
-      - name: Install, validate and uninstall in a freebsd guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in a freebsd guest
         uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
         with:
           usesh: true
@@ -6338,14 +6362,10 @@ jobs:
           # that window. It happens to equal the action's default today --
           # pinned anyway, so the default moving does not move this leg.
           release: '15.1'
-          copyback: false
-          prepare: pkg install -y jq
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
-            # TCG, not KVM: this guest has no physical CPU clock, so the probe
-            # reports .cpu.frequency_mhz as null. The amd64 sibling runs under
-            # KVM and reports one, which is why only the arm64 legs needed this.
-            SVZ_EMULATED_CPU=1; export SVZ_EMULATED_CPU
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
             export SUPERVIZIO_LOCAL_BIN="$WS/bin/supervizio"
@@ -6358,36 +6378,17 @@ jobs:
             [ -x /usr/local/bin/supervizio ] || { echo "binary not installed"; exit 1; }
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh" /usr/local/bin/supervizio \
-              || { echo "::error::validate-probe.sh failed"; exit 1; }
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '15.1'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
-            # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
-            # netbsd-arm64 entries in expected-matrix.json are seeded from their
-            # amd64 siblings, not captured from a real arm64 guest, so a
-            # mismatch means "correct the matrix" -- which is exactly what that
-            # file tells you to do -- and not "fail the leg". The first real
-            # capture is the authority; until then this reports without gating.
-            #
-            # probe-capabilities.sh, not raw `--probe`: the validator consumes
-            # the capability shape the bench feeds it, and `--probe` already
-            # emits JSON on its own (the `-f json` in validate-detection.sh's
-            # own usage comment is stale).
-            echo "=== Detection vs expected-matrix (advisory) ==="
+            # For the advisory detection check on the runner. It never fails the leg.
             sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
-               /tmp/probe-cap.json "freebsd-arm64" || true
-            /usr/local/bin/supervizio --inventory all > /tmp/inventory.json 2>/dev/null || true
-            if [ -s /tmp/probe-cap.json ] && [ -s /tmp/inventory.json ]; then
-              sh "$WS/e2e/validate-detection.sh" "freebsd-arm64" \
-                 /tmp/probe-cap.json /tmp/inventory.json --advisory \
-                || echo "::warning::detection drifted from expected-matrix for freebsd-arm64 - correct e2e/expected-matrix.json"
-            else
-              echo "::warning::could not capture probe/inventory dumps on freebsd-arm64 - detection not checked"
-            fi
+               "$WS/.bsd-capture/probe-cap.json" "freebsd-arm64" || true
+            /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -6398,6 +6399,37 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        env:
+          # TCG, not KVM: the guest has no physical CPU clock, so the probe
+          # reports .cpu.frequency_mhz as null. The amd64 sibling runs under
+          # KVM and reports one, which is why only the arm64 legs need this.
+          SVZ_EMULATED_CPU: "1"
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture FreeBSD e2e/validate-probe.sh
+
+      # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
+      # netbsd-arm64 entries in expected-matrix.json are seeded from their
+      # amd64 siblings, not captured from a real arm64 guest, so a
+      # mismatch means "correct the matrix" -- which is exactly what that
+      # file tells you to do -- and not "fail the leg". The first real
+      # capture is the authority; until then this reports without gating.
+      #
+      # probe-capabilities.sh, not raw `--probe`: the validator consumes
+      # the capability shape the bench feeds it, and `--probe` already
+      # emits JSON on its own (the `-f json` in validate-detection.sh's
+      # own usage comment is stale).
+      - name: Detection vs expected-matrix (advisory)
+        run: |
+          if [ -s .bsd-capture/probe-cap.json ] && [ -s .bsd-capture/inventory.json ]; then
+            sh e2e/validate-detection.sh "freebsd-arm64" \
+               .bsd-capture/probe-cap.json .bsd-capture/inventory.json --advisory \
+              || echo "::warning::detection drifted from expected-matrix for freebsd-arm64 - correct e2e/expected-matrix.json"
+          else
+            echo "::warning::could not capture probe/inventory dumps on freebsd-arm64 - detection not checked"
+          fi
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -6508,7 +6540,14 @@ jobs:
           }
           mv "bin/supervizio-netbsd-arm64" bin/supervizio
 
-      - name: Install, validate and uninstall in a netbsd guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in a netbsd guest
         uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
         with:
           usesh: true
@@ -6526,14 +6565,10 @@ jobs:
           # with no diff. expected-matrix.json expects "NetBSD 10\\.1"; the action now defaults to 11.0, a different MAJOR.
           # The action's default here is 11.0.
           release: '10.1'
-          copyback: false
-          prepare: /usr/sbin/pkg_add jq
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           run: |
             set -e
-            # TCG, not KVM: this guest has no physical CPU clock, so the probe
-            # reports .cpu.frequency_mhz as null. The amd64 sibling runs under
-            # KVM and reports one, which is why only the arm64 legs needed this.
-            SVZ_EMULATED_CPU=1; export SVZ_EMULATED_CPU
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
             export SUPERVIZIO_LOCAL_BIN="$WS/bin/supervizio"
@@ -6546,36 +6581,17 @@ jobs:
             [ -x /usr/local/bin/supervizio ] || { echo "binary not installed"; exit 1; }
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh" /usr/local/bin/supervizio \
-              || { echo "::error::validate-probe.sh failed"; exit 1; }
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '10.1'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
-            # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
-            # netbsd-arm64 entries in expected-matrix.json are seeded from their
-            # amd64 siblings, not captured from a real arm64 guest, so a
-            # mismatch means "correct the matrix" -- which is exactly what that
-            # file tells you to do -- and not "fail the leg". The first real
-            # capture is the authority; until then this reports without gating.
-            #
-            # probe-capabilities.sh, not raw `--probe`: the validator consumes
-            # the capability shape the bench feeds it, and `--probe` already
-            # emits JSON on its own (the `-f json` in validate-detection.sh's
-            # own usage comment is stale).
-            echo "=== Detection vs expected-matrix (advisory) ==="
+            # For the advisory detection check on the runner. It never fails the leg.
             sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
-               /tmp/probe-cap.json "netbsd-arm64" || true
-            /usr/local/bin/supervizio --inventory all > /tmp/inventory.json 2>/dev/null || true
-            if [ -s /tmp/probe-cap.json ] && [ -s /tmp/inventory.json ]; then
-              sh "$WS/e2e/validate-detection.sh" "netbsd-arm64" \
-                 /tmp/probe-cap.json /tmp/inventory.json --advisory \
-                || echo "::warning::detection drifted from expected-matrix for netbsd-arm64 - correct e2e/expected-matrix.json"
-            else
-              echo "::warning::could not capture probe/inventory dumps on netbsd-arm64 - detection not checked"
-            fi
+               "$WS/.bsd-capture/probe-cap.json" "netbsd-arm64" || true
+            /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -6586,6 +6602,37 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        env:
+          # TCG, not KVM: the guest has no physical CPU clock, so the probe
+          # reports .cpu.frequency_mhz as null. The amd64 sibling runs under
+          # KVM and reports one, which is why only the arm64 legs need this.
+          SVZ_EMULATED_CPU: "1"
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture NetBSD e2e/validate-probe.sh
+
+      # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
+      # netbsd-arm64 entries in expected-matrix.json are seeded from their
+      # amd64 siblings, not captured from a real arm64 guest, so a
+      # mismatch means "correct the matrix" -- which is exactly what that
+      # file tells you to do -- and not "fail the leg". The first real
+      # capture is the authority; until then this reports without gating.
+      #
+      # probe-capabilities.sh, not raw `--probe`: the validator consumes
+      # the capability shape the bench feeds it, and `--probe` already
+      # emits JSON on its own (the `-f json` in validate-detection.sh's
+      # own usage comment is stale).
+      - name: Detection vs expected-matrix (advisory)
+        run: |
+          if [ -s .bsd-capture/probe-cap.json ] && [ -s .bsd-capture/inventory.json ]; then
+            sh e2e/validate-detection.sh "netbsd-arm64" \
+               .bsd-capture/probe-cap.json .bsd-capture/inventory.json --advisory \
+              || echo "::warning::detection drifted from expected-matrix for netbsd-arm64 - correct e2e/expected-matrix.json"
+          else
+            echo "::warning::could not capture probe/inventory dumps on netbsd-arm64 - detection not checked"
+          fi
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -6810,7 +6857,14 @@ jobs:
           echo "aarch64, no NEEDED, no PT_INTERP"
           rm -rf usr
 
-      - name: Install, validate and uninstall in an OpenBSD arm64 guest
+      - name: Check out the leg's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .bsd-leg
+          sparse-checkout: .github/bsd-leg
+          persist-credentials: false
+
+      - name: Install, probe, supervise and uninstall in an OpenBSD arm64 guest
         uses: vmactions/openbsd-vm@5f7b2c933b8846a138361d6843c52af4bef5d945 # v1.4.8
         with:
           usesh: true
@@ -6825,48 +6879,15 @@ jobs:
           # with no diff) and that ONE pin is never enough, because a leg
           # testing its own build release proves nothing.
           release: ${{ matrix.release }}
-          copyback: false
+          # The capture has to come back: the probe is judged on the runner.
+          copyback: true
           # `run:` executes INSIDE the guest over ssh, and ssh forwards no
           # environment: OPENBSD_PKG is a HOST variable until it is named here.
           # The amd64 leg lost a run to exactly this (35438753244), and the
           # qemu-vm self-test lost eight at once.
           envs: OPENBSD_PKG
-          # jq, for validate-probe.sh. cdn.openbsd.org carries packages for
-          # the CURRENT releases only -- 7.7 upward as of 2026-09-21, checked --
-          # and every older release answers "no such dir" there, while
-          # ftp.eu.openbsd.org keeps the archive. The default is tried first so
-          # the common case stays on the fast mirror and only the old releases
-          # in this matrix pay for the fallback.
-          #
-          # The fallback is chained on `command -v jq` and NOT on pkg_add's exit
-          # status, because pkg_add EXITS 0 after printing
-          #
-          #   https://cdn.openbsd.org/pub/OpenBSD/7.6/packages/amd64/: no such dir
-          #   Can't find jq
-          #
-          # A `pkg_add ... || fallback` therefore never fires, the guest runs
-          # without jq, and validate-probe.sh reports "[FAIL] Invalid JSON
-          # output" -- blaming the probe for a missing tool. Measured, run
-          # 35573521913. Test the outcome, never the exit code, and fail loudly
-          # when neither mirror served it.
-          prepare: |
-            pkg_add -I jq || true
-            if ! command -v jq >/dev/null 2>&1; then
-              echo https://ftp.eu.openbsd.org/pub/OpenBSD > /etc/installurl
-              pkg_add -I jq || true
-            fi
-            if ! command -v jq >/dev/null 2>&1; then
-              echo "::error::jq is not installed and no mirror served it - validate-probe.sh cannot run" >&2
-              exit 1
-            fi
-            jq --version
           run: |
             set -e
-            # TCG, not KVM: this guest has no physical CPU clock, so the probe
-            # reports .cpu.frequency_mhz as null and validate-probe.sh would
-            # otherwise call that a missing field. The amd64 sibling runs under
-            # KVM and reports one, which is why only the arm64 legs need this.
-            SVZ_EMULATED_CPU=1; export SVZ_EMULATED_CPU
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
 
@@ -6887,8 +6908,8 @@ jobs:
             # own -- that is precisely why release.yml used to delete it.
             /usr/local/bin/supervizio --version
 
-            echo "=== Validate probe ==="
-            sh "$WS/e2e/validate-probe.sh"
+            echo "=== Record the probe (judged on the runner, next step) ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/in-guest.sh" /usr/local/bin/supervizio "$WS/.bsd-capture" '${{ matrix.release }}'
 
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
@@ -6900,6 +6921,16 @@ jobs:
             # `set -e`, or blocks until the job timeout.
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
+
+      # agent's validate-probe.sh needs jq, and a release past its support window
+      # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
+      - name: Validate the guest's probe
+        env:
+          # TCG, not KVM: the guest has no physical CPU clock, so the probe
+          # reports .cpu.frequency_mhz as null. The amd64 sibling runs under
+          # KVM and reports one, which is why only the arm64 legs need this.
+          SVZ_EMULATED_CPU: "1"
+        run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture OpenBSD e2e/validate-probe.sh
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
