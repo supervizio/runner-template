@@ -6007,6 +6007,9 @@ jobs:
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
+
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
             # set, and there is no tty here: the read either takes EOF and trips
@@ -6189,6 +6192,9 @@ jobs:
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
+
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -6379,6 +6385,9 @@ jobs:
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
+
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -6801,6 +6810,9 @@ jobs:
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
+
             echo "=== Uninstall ==="
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
@@ -6999,6 +7011,9 @@ jobs:
             sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
                "$WS/.bsd-capture/probe-cap.json" "freebsd-arm64" || true
             /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
+
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -7226,6 +7241,9 @@ jobs:
             sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
                "$WS/.bsd-capture/probe-cap.json" "netbsd-arm64" || true
             /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
+
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
@@ -7572,6 +7590,9 @@ jobs:
             echo "=== Supervision scenarios ==="
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
+
+            echo "=== Service cycle, through the init ==="
+            sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
             echo "=== Uninstall ==="
             # uninstall.sh PROMPTS before removing the config dir unless this is
