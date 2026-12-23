@@ -261,7 +261,7 @@ jobs:
             out="$(rc verify-promotion --state state.json --receipt proof/release-receipt.json --expect-generation 1)"
             got=$?
             printf '%s\n' "$out"
-            if [ "$got" != "$2" ] || { [ -n "${3:-}" ] && ! printf '%s' "$out" | grep -qF "$3"; }; then
+            if [ "$got" != "$2" ] || { [ -n "${3:-}" ] && ! grep -qF "$3" <<<"$out"; }; then
               echo "::error::$1: expected exit $2 and output containing [${3:-anything}], got exit $got"
               exit 1
             fi

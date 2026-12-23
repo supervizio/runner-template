@@ -4529,8 +4529,11 @@ jobs:
           [ "$got" = "$want" ] || { echo "::error::the installed supervizio is not the binary under test (sha256 differs)"; exit 1; }
           # The unit is the package's own supervizio.service, pointed at the
           # store, and the module put Nix on its PATH for the inventory.
-          nx systemctl cat supervizio | grep -q '^ExecStart=/nix/store/.*/bin/supervizio --config /etc/supervizio/config.yaml$' || {
-            echo "::error::supervizio.service does not run the package's binary"; nx systemctl cat supervizio || true; exit 1; }
+          # Read whole, then searched: `grep -q` on the pipe leaves at its match
+          # while the unit is still being written, and pipefail fails the leg.
+          unit="$(nx systemctl cat supervizio)" || { echo "::error::systemctl cat supervizio failed"; exit 1; }
+          grep -q '^ExecStart=/nix/store/.*/bin/supervizio --config /etc/supervizio/config.yaml$' <<<"$unit" || {
+            echo "::error::supervizio.service does not run the package's binary"; printf '%s\n' "$unit"; exit 1; }
           unitpath="$(nx systemctl show -p Environment supervizio | tr ' ' '\n' | sed -n 's/^PATH=//p')"
           nx env PATH="$unitpath" /bin/sh -c 'command -v nix && command -v nix-store' || {
             echo "::error::nix and nix-store are not on supervizio.service's PATH ($unitpath)"; exit 1; }
