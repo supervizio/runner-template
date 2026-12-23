@@ -240,7 +240,7 @@ jobs:
       # and 28 archives over an emulated NIC is what an arm64 guest cannot
       # afford.
       - name: Harness -- keep only work/ for the guest
-        if: ${{ matrix.leg.scenario == 'abi' && contains(fromJSON('["freebsd","openbsd","netbsd","omnios","solaris"]'), matrix.leg.host) }}
+        if: ${{ matrix.leg.scenario == 'abi' && contains(fromJSON('["freebsd","openbsd","openbsd-8.0","netbsd","omnios","solaris"]'), matrix.leg.host) }}
         shell: bash
         run: rm -rf candidate
 
@@ -263,6 +263,15 @@ jobs:
         with:
           release: '7.9'
           arch: ${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          custom-shell-name: guestvm
+      # Advisory: the published archive on the newest release, whose libc has
+      # another major version than 7.9's.
+      - name: Harness -- boot OpenBSD 8.0
+        if: ${{ matrix.leg.scenario == 'abi' && matrix.leg.host == 'openbsd-8.0' }}
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: '8.0'
+          arch: x86_64
           custom-shell-name: guestvm
       - name: Harness -- boot NetBSD 10.1
         if: ${{ matrix.leg.scenario == 'abi' && matrix.leg.host == 'netbsd' }}
@@ -288,7 +297,7 @@ jobs:
           release: 11.4-gcc
           custom-shell-name: guestvm
       - name: Harness -- in the guest
-        if: ${{ matrix.leg.scenario == 'abi' && contains(fromJSON('["freebsd","openbsd","netbsd","omnios","solaris"]'), matrix.leg.host) }}
+        if: ${{ matrix.leg.scenario == 'abi' && contains(fromJSON('["freebsd","openbsd","openbsd-8.0","netbsd","omnios","solaris"]'), matrix.leg.host) }}
         shell: guestvm {0}
         run: sh work/run.sh
 

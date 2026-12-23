@@ -330,7 +330,7 @@ scenario is wired, which fails the leg; `integrity`, proof only; `abi`, below; `
 than by the generic `leg` job, whose `runner` is then documentation). A
 leg whose scenario executes something names a `harness`: the `platform` whose
 published archive it runs and the `host` it runs on (`native`, `freebsd`,
-`openbsd`, `netbsd`, `omnios`, `solaris`, `container-ubuntu`, `container-alpine`,
+`openbsd`, `openbsd-8.0`, `netbsd`, `omnios`, `solaris`, `container-ubuntu`, `container-alpine`,
 `container-scratch`); `tests/test_release_contract.py` fails if a guest host is
 not booted by `validate-release.yml` or a leg's platform has no `run.sh` recipe.
 States:
@@ -347,9 +347,9 @@ the owner's decision: no KVM on the arm64 runners, so QEMU emulates every
 instruction and a leg takes one to two hours.
 
 Inventory taken from `main` at `3b0f5b7` (#101, #102 and #110 merged), then
-OpenBSD arm64 widened to the seven releases amd64 runs.
+OpenBSD arm64 widened to the seven releases amd64 ran, and both to 8.0.
 
-**supervizio/agent** — 66 required (source: `e2e.yml`, every leg gating in merge CI):
+**supervizio/agent** — 68 required (source: `e2e.yml`, every leg gating in merge CI):
 
 | Legs | Count | Runner |
 |---|---|---|
@@ -359,7 +359,7 @@ OpenBSD arm64 widened to the seven releases amd64 runs.
 | `linux/amd64/{artix-dinit,debian-sysvinit,alpine-openrc,debian-systemd,rocky-systemd,opensuse-zypper,arch-pacman,alpine-runit,alpine-s6,void-xbps,gentoo-portage,nixos-nix}` | 12 | `ubuntu-26.04` |
 | `linux/arm64/{alpine-openrc,alpine-runit,alpine-s6,alpine-dinit,debian-systemd,debian-sysvinit,rocky-systemd,opensuse-zypper,arch-pacman,void-xbps,gentoo-portage,nixos-nix}` | 12 | `ubuntu-26.04-arm` |
 | `freebsd/{amd64,arm64}` (15.1), `netbsd/{amd64,arm64}` (10.1) | 4 | `ubuntu-26.04` (QEMU) |
-| `openbsd/{amd64,arm64}/{7.3,7.4,7.5,7.6,7.7,7.8,7.9}` | 14 | `ubuntu-26.04` (QEMU) |
+| `openbsd/{amd64,arm64}/{7.3,7.4,7.5,7.6,7.7,7.8,7.9,8.0}` | 16 | `ubuntu-26.04` (QEMU) |
 | `illumos/amd64` (OmniOS r151054), `solaris/amd64` (Oracle Solaris 11.4): the raw binary and the IPS archive, each through install.sh, under SMF | 2 | `ubuntu-26.04` (QEMU) |
 | `linux-exotic/{386,armv7,riscv64,ppc64le,s390x}-{glibc,musl}`, `linux-exotic/armv6-musl`, `linux-exotic/loong64` | 12 | `ubuntu-26.04` (QEMU); `386-glibc` on `ubuntu-24.04` until 26.04's Docker lets i386 glibc open a socket (`e2e.yml`, actions/runner-images#14790) |
 
@@ -368,12 +368,13 @@ on a public runner. A release carries its own arm64 packages, built privately, a
 the release legs install those — packaging on the public side would need the
 return path of brief §4.6, and nothing requires it.
 
-**supervizio/libprobe** — 14 required, 3 advisory (source: `external-e2e.yml`,
+**supervizio/libprobe** — 14 required, 4 advisory (source: `external-e2e.yml`,
 and libprobe's own CI for illumos and Solaris):
 `native/{linux,windows,macos}-{amd64,arm64}` and `bsd/{freebsd,openbsd,netbsd}-amd64`
 (gating in merge CI since #110), `container/{ubuntu,alpine,scratch}` (advisory in
 merge CI, gating for a release), `bsd/{freebsd,openbsd,netbsd}-arm64` (advisory in
-both), `solarish/{illumos,solaris}-amd64` (gating in libprobe's merge CI, which
+both), `bsd/openbsd-8.0-amd64` (advisory, release lane only, until it has run on a
+candidate), `solarish/{illumos,solaris}-amd64` (gating in libprobe's merge CI, which
 cross-builds its test binaries on its own runner and has this repository's
 `libprobe-solarish.yml` run them in an OmniOS and a Solaris guest: binaries
 only, never its sources). In the release lane each runs the
@@ -387,6 +388,7 @@ on its own platform's published archive — never a rebuild:
 | `native/windows-amd64` | `windows-amd64` (`x86_64-pc-windows-gnu`) | the runner, MinGW `gcc` |
 | `native/windows-arm64` | `windows-arm64` (`aarch64-pc-windows-gnullvm`) | the runner, llvm-mingw (pinned release, digest-checked) |
 | `bsd/{freebsd,openbsd,netbsd}-{amd64,arm64}` | same name | a `vmactions` guest (15.1 / 7.9 / 10.1), the base system's `cc` |
+| `bsd/openbsd-8.0-amd64` | `openbsd-amd64` | a `vmactions` OpenBSD 8.0 guest, the base system's `cc` |
 | `solarish/illumos-amd64` | `illumos-amd64` (`x86_64-unknown-illumos`) | a `vmactions` OmniOS r151054 guest (`-build` image), its `gcc -m64` |
 | `solarish/solaris-amd64` | `solaris-amd64` (`x86_64-pc-solaris`) | a `vmactions` Oracle Solaris 11.4 guest (`-gcc` image), its `gcc -m64` |
 | `container/ubuntu` | `linux-amd64` | an `ubuntu:24.04` container, its own `gcc` |

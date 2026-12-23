@@ -377,6 +377,14 @@
           "scenario": "e2e"
         },
         {
+          "id": "openbsd/amd64/8.0",
+          "state": "required",
+          "merge_ci": "gating",
+          "from": "e2e.yml e2e-bsd-openbsd-amd64[8.0]",
+          "runner": "ubuntu-26.04",
+          "scenario": "e2e"
+        },
+        {
           "id": "openbsd/arm64/7.3",
           "state": "required",
           "merge_ci": "gating",
@@ -429,6 +437,14 @@
           "state": "required",
           "merge_ci": "gating",
           "from": "e2e.yml e2e-bsd-openbsd-arm64[7.9]",
+          "runner": "ubuntu-26.04",
+          "scenario": "e2e"
+        },
+        {
+          "id": "openbsd/arm64/8.0",
+          "state": "required",
+          "merge_ci": "gating",
+          "from": "e2e.yml e2e-bsd-openbsd-arm64[8.0]",
           "runner": "ubuntu-26.04",
           "scenario": "e2e"
         },

@@ -19,6 +19,7 @@ selftest-linux-3.23-amd64     network.conntrack       conntrack is not loaded
 selftest-linux-rocky-amd64    network.conntrack       conntrack is not loaded
 selftest-linux-3.23-amd64     pressure                PSI is off in this kernel's command line
 selftest-linux-rocky-amd64    pressure                PSI is off in this kernel's command line
+selftest-linux-rocky-amd64    pressure.cgroups        PSI is off in this kernel's command line
 selftest-linux-3.23-amd64     limits.cgroup           no cgroup is mounted
 
 # Containers: Docker masks it, or there is none.

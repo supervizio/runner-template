@@ -34,13 +34,13 @@ if ([IO.Path]::GetExtension($Bin) -ne '.exe') {
 $cmdLimit = 15; $agentLimit = 150
 $began = Get-Date
 $deadline = $began.AddSeconds(330)
-$took = 0 # seconds the first document took
+$took = 0 # seconds the last document took; the first one here takes ten times the others
 function Get-Allowed([int]$Seconds) { [Math]::Max(0, [Math]::Min($Seconds, [int]($deadline - (Get-Date)).TotalSeconds)) }
 # Is there time for one more run of the agent? Says so when not.
 function Test-Room([string]$Step) {
   $left = Get-Allowed 9999
   if ($left -ge $script:took + 5) { return $true }
-  Add-Note $Step "not run: $left s left, the first document took $script:took s"
+  Add-Note $Step "not run: $left s left, the last document took $script:took s"
   $false
 }
 
@@ -125,6 +125,7 @@ $sections = [ordered]@{
   'uptime'                     = '[Environment]::TickCount64; Get-CimInstance Win32_OperatingSystem | Select-Object LastBootUpTime, LocalDateTime'
   'memory.system'              = 'Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory, TotalVirtualMemorySize, FreeVirtualMemory, SizeStoredInPagingFiles, FreeSpaceInPagingFiles'
   'memory.counters'            = 'Get-CimInstance Win32_PerfRawData_PerfOS_Memory'
+  'memory.cache'               = 'Get-CimInstance Win32_PerfRawData_PerfOS_Cache'
   '=memory.physical'           = 'Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory; Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, Speed, DeviceLocator'
   'swap'                       = 'Get-CimInstance Win32_PageFileUsage; Get-CimInstance Win32_PerfRawData_PerfOS_PagingFile'
   'filesystems.volumes'        = 'Get-CimInstance Win32_Volume | Select-Object Name, DeviceID, DriveLetter, Label, FileSystem, DriveType, BlockSize, Capacity, FreeSpace'
@@ -132,6 +133,7 @@ $sections = [ordered]@{
   'filesystems.ntfs'           = 'fsutil fsinfo ntfsinfo C:'
   'disk.io.physical'           = 'Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk'
   'disk.io.logical'            = 'Get-CimInstance Win32_PerfRawData_PerfDisk_LogicalDisk'
+  'disk.io.wide'               = '(Get-Counter -Counter ''\PhysicalDisk(*)\Disk Read Bytes/sec'', ''\PhysicalDisk(*)\Disk Write Bytes/sec'', ''\LogicalDisk(*)\Disk Read Bytes/sec'', ''\LogicalDisk(*)\Disk Write Bytes/sec'').CounterSamples | ForEach-Object { "$($_.Path) raw=$($_.RawValue) time=$($_.SecondValue) type=$($_.CounterType)" }'
   '=disk.devices'              = 'Get-CimInstance Win32_DiskDrive | Select-Object DeviceID, Model, InterfaceType, MediaType, Size, BytesPerSector, Partitions, Status; Get-CimInstance Win32_DiskPartition | Select-Object Name, Type, Size, StartingOffset'
   'network.adapters'           = 'Get-NetAdapter -IncludeHidden | Select-Object Name, InterfaceDescription, ifIndex, Status, AdminStatus, MacAddress, MtuSize, TransmitLinkSpeed, ReceiveLinkSpeed, FullDuplex, Virtual, Hidden'
   'network.addresses'          = 'Get-NetIPAddress | Select-Object IPAddress, InterfaceIndex, InterfaceAlias, AddressFamily, PrefixLength, AddressState'
@@ -140,10 +142,12 @@ $sections = [ordered]@{
   'network.counters.raw'       = 'Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface'
   'network.counters.ethernet'  = 'netstat -e'
   'network.protocols'          = 'netstat -s'
+  'network.protocols.interfaces' = 'netsh interface ipv4 show subinterfaces; netsh interface ipv6 show subinterfaces; netsh interface ipv4 show ipstats; netsh interface ipv6 show ipstats'
   'network.protocols.raw'      = 'Get-CimInstance Win32_PerfRawData_Tcpip_TCPv4; Get-CimInstance Win32_PerfRawData_Tcpip_TCPv6; Get-CimInstance Win32_PerfRawData_Tcpip_UDPv4; Get-CimInstance Win32_PerfRawData_Tcpip_UDPv6; Get-CimInstance Win32_PerfRawData_Tcpip_IPv4; Get-CimInstance Win32_PerfRawData_Tcpip_IPv6; Get-CimInstance Win32_PerfRawData_Tcpip_ICMP; Get-CimInstance Win32_PerfRawData_Tcpip_ICMPv6'
   'network.socket.owners'      = 'netstat -a -n -o'
   'network.routes'             = 'route print'
   'network.neighbours'         = 'arp -a; Get-NetNeighbor | ForEach-Object { "$($_.ifIndex) $($_.IPAddress) $($_.LinkLayerAddress) $($_.State)" }'
+  'network.shares'             = 'Get-CimInstance Win32_Share | Select-Object Name, Path, Type, Description'
   'process.list'               = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) parent=$($_.ParentProcessId) session=$($_.SessionId) priority=$($_.Priority) threads=$($_.ThreadCount) handles=$($_.HandleCount) kernel100ns=$($_.KernelModeTime) user100ns=$($_.UserModeTime) ws=$($_.WorkingSetSize) private=$($_.PrivatePageCount) virtual=$($_.VirtualSize) faults=$($_.PageFaults) readbytes=$($_.ReadTransferCount) writebytes=$($_.WriteTransferCount) readops=$($_.ReadOperationCount) writeops=$($_.WriteOperationCount) started=$($_.CreationDate.ToUniversalTime().ToString(''o'')) name=$($_.Name) args=$($_.CommandLine)" }'
   'limits.objects'             = 'Get-CimInstance Win32_PerfRawData_PerfOS_Objects; Get-CimInstance Win32_OperatingSystem | Select-Object MaxNumberOfProcesses, MaxProcessMemorySize, NumberOfProcesses, NumberOfUsers'
   'limits.quota'               = 'fsutil quota query C:'
@@ -154,10 +158,17 @@ $sections = [ordered]@{
   'users.sessions'             = 'Get-CimInstance Win32_LogonSession | Select-Object LogonId, LogonType, StartTime, AuthenticationPackage'
   'clock.time'                 = '[DateTime]::UtcNow.ToString("o"); [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); Get-TimeZone | Select-Object Id, BaseUtcOffset, SupportsDaylightSavingTime'
   'clock.sync'                 = 'w32tm /query /status /verbose; w32tm /query /source'
+  '=clock.source'              = '"performance counter: $([Diagnostics.Stopwatch]::Frequency) Hz"'
   '=virtualisation'            = 'Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer, Model, HypervisorPresent, DomainRole; Get-CimInstance Win32_BIOS | Select-Object Manufacturer, SMBIOSBIOSVersion, Version'
+  '=hw.classes'                = 'Get-CimInstance Win32_PnPEntity | Group-Object PNPClass, Status -NoElement | ForEach-Object { "$($_.Count) $($_.Name)" }'
+  'containers'                 = 'if (Get-Command docker -ErrorAction SilentlyContinue) { docker version; docker ps -a; docker images } else { "docker is absent" }'
   '=pci'                       = 'Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE ''PCI%''" | ForEach-Object { "$($_.PNPDeviceID) $($_.Name) $($_.Status)" }'
   '=gpu'                       = 'Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion, Status'
   'services'                   = 'Get-CimInstance Win32_Service | ForEach-Object { "$($_.Name) $($_.State) $($_.StartMode) pid=$($_.ProcessId)" }'
+  'services.tasks'             = '$s = New-Object -ComObject Schedule.Service; $s.Connect(); $folders = [Collections.Generic.Queue[object]]::new(); $folders.Enqueue($s.GetFolder(''\'')); while ($folders.Count) { $f = $folders.Dequeue(); foreach ($d in $f.GetFolders(0)) { $folders.Enqueue($d) }; foreach ($t in $f.GetTasks(1)) { "$($t.Path) state=$($t.State) enabled=$($t.Enabled) result=$($t.LastTaskResult) missed=$($t.NumberOfMissedRuns)" } }'
+  '=os.updates'                = 'Get-CimInstance Win32_QuickFixEngineering | ForEach-Object { "$($_.HotFixID) $($_.Description) $($_.InstalledOn)" }'
+  'os.reboot'                  = 'foreach ($k in ''HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'', ''HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'') { "$k $(Test-Path $k)" }; $r = (Get-ItemProperty ''HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'').PendingFileRenameOperations; "PendingFileRenameOperations $(@($r).Where({ $_ }).Count)"'
+  'printers'                   = 'Get-CimInstance Win32_Printer | Select-Object Name, DriverName, PortName, PrinterStatus, JobCountSinceLastReset, Default, Shared'
 }
 function Get-Detail([int]$Id) {
   Get-Section 'process.detail' "Get-CimInstance Win32_Process -Filter 'ProcessId=$Id' | Select-Object * -ExcludeProperty CommandLine"
@@ -211,7 +222,7 @@ function Save-Probe([int]$N) {
     if ($i -lt 5) { $samples += Get-Section "probe.process.$([int]$watch.Elapsed.TotalMilliseconds)ms" "Get-CimInstance Win32_Process -Filter 'ProcessId=$($p.Id)' | Select-Object * -ExcludeProperty CommandLine" }
   }
   Add-Note "probe.$N.end" (Get-Epoch)
-  if ($N -eq 1) { $script:took = [int][Math]::Ceiling($watch.Elapsed.TotalSeconds) }
+  $script:took = [int][Math]::Ceiling($watch.Elapsed.TotalSeconds)
   Add-Note "probe.$N.pid" $p.Id
   Add-Note "probe.$N.exit" $p.ExitCode
   Move-Output "probe$N" "probe.$N.json" "probe.$N.err"
@@ -265,6 +276,52 @@ function Save-Inventory {
   if (-not $p.WaitForExit((Get-Allowed $agentLimit) * 1000)) { $p.Kill($true); [void]$p.WaitForExit(5000) }
   Add-Note 'inventory.exit' $p.ExitCode
   Move-Output 'inventory' 'inventory.json' 'inventory.err'
+}
+
+# The document a person reads. Its exit code is in meta.txt.
+function Save-TextProbe {
+  if (-not (Test-Room 'probe.text')) { return }
+  $p = Start-Agent 'text' @('--probe', '-format', 'text')
+  if (-not $p.WaitForExit((Get-Allowed $agentLimit) * 1000)) { $p.Kill($true); [void]$p.WaitForExit(5000) }
+  Add-Note 'probe.text.exit' $p.ExitCode
+  Copy-Item (Join-Path $tmp 'text.stdout') (Join-Path $tmp 'probe.txt')
+  Publish-File 'probe.txt'
+}
+
+# The families that hold log lines and rules: their size, state, reason and
+# number of rows, as record.sh prints them. The document stays in this process's
+# memory: it is never in a file, and what the agent says beside it is dropped.
+function Get-Shape($Node, [string]$Path) {
+  if ($null -eq $Node) { "${Path}: null" }
+  elseif ($Node -is [Collections.IDictionary]) {
+    foreach ($key in $Node.Keys) {
+      $name = $key -cmatch '^[a-z0-9_]{1,40}$' ? $key : '?'
+      $value = $Node[$key]
+      if ($name -in 'state', 'reason' -and $value -is [string]) { "$Path.${name}: $($value -cmatch '^[a-z0-9_]{1,40}$' ? $value : '?')" }
+      else { Get-Shape $value "$Path.$name" }
+    }
+  } elseif ($Node -is [Collections.IList]) { "$Path.rows: $($Node.Count)" }
+}
+function Save-Forensic {
+  if (-not (Test-Room 'forensic')) { return }
+  $lines = foreach ($family in 'logs', 'firewall') {
+    $start = [Diagnostics.ProcessStartInfo]::new($Bin)
+    foreach ($a in '--inventory', $family, '--forensic') { $start.ArgumentList.Add($a) }
+    $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $p = [Diagnostics.Process]::Start($start)
+    $document = $p.StandardOutput.ReadToEndAsync(); $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit((Get-Allowed 30) * 1000)) {
+      $p.Kill($true); [void]$p.WaitForExit(5000)
+      Add-Note "forensic.$family.exit" 'none: killed at its limit'
+      continue
+    }
+    Add-Note "forensic.$family.exit" $p.ExitCode
+    # An error of the parser would quote the document: only that there was one.
+    try { Get-Shape (ConvertFrom-Json -AsHashtable -Depth 64 -NoEnumerate $document.Result) "$family.document" } catch { "$family.document: unreadable" }
+    "$family.document.bytes: $([Text.Encoding]::UTF8.GetByteCount($document.Result))"
+  }
+  if ($lines) { Publish-Text 'forensic.txt' (($lines -join "`n") + "`n") }
 }
 
 function Save-Daemon {
@@ -338,7 +395,7 @@ Add-Note 'version' (& $Bin --version 2>&1 | Select-Object -First 1)
 
 # In order of value: one document between two readings, the daemon, then the
 # second document, the rest. One step's failure must not cost the others.
-foreach ($step in { Save-Truth before }, { Save-Probe 1 }, { Save-Truth after }, { Save-Daemon }, { if (Test-Room 'probe.2') { Save-Probe 2 } }, { Save-UserProbe }, { Save-Inventory }) {
+foreach ($step in { Save-Truth before }, { Save-Probe 1 }, { Save-Truth after }, { Save-Daemon }, { if (Test-Room 'probe.2') { Save-Probe 2 } }, { Save-TextProbe }, { Save-UserProbe }, { Save-Inventory }, { Save-Forensic }) {
   try { & $step } catch { Add-Note 'recorder.error' "$step : $($_.Exception.Message)" }
 }
 $seconds = [int]((Get-Date) - $began).TotalSeconds

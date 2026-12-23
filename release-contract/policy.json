@@ -379,6 +379,14 @@
           "scenario": "e2e"
         },
         {
+          "id": "openbsd/amd64/8.0",
+          "state": "required",
+          "merge_ci": "gating",
+          "from": "e2e.yml e2e-bsd-openbsd-amd64[8.0]",
+          "runner": "ubuntu-26.04",
+          "scenario": "e2e"
+        },
+        {
           "id": "openbsd/arm64/7.3",
           "state": "required",
           "merge_ci": "gating",
@@ -431,6 +439,14 @@
           "state": "required",
           "merge_ci": "gating",
           "from": "e2e.yml e2e-bsd-openbsd-arm64[7.9]",
+          "runner": "ubuntu-26.04",
+          "scenario": "e2e"
+        },
+        {
+          "id": "openbsd/arm64/8.0",
+          "state": "required",
+          "merge_ci": "gating",
+          "from": "e2e.yml e2e-bsd-openbsd-arm64[8.0]",
           "runner": "ubuntu-26.04",
           "scenario": "e2e"
         },
@@ -670,6 +686,18 @@
           "harness": {
             "platform": "openbsd-arm64",
             "host": "openbsd"
+          }
+        },
+        {
+          "id": "bsd/openbsd-8.0-amd64",
+          "state": "advisory",
+          "merge_ci": "advisory",
+          "from": "validate-release.yml only (OpenBSD 8.0)",
+          "runner": "ubuntu-26.04",
+          "scenario": "abi",
+          "harness": {
+            "platform": "openbsd-amd64",
+            "host": "openbsd-8.0"
           }
         },
         {

@@ -137,6 +137,7 @@ HARNESS_HOSTS = (
     "native",
     "freebsd",
     "openbsd",
+    "openbsd-8.0",
     "netbsd",
     "omnios",
     "solaris",

@@ -1375,7 +1375,7 @@ jobs:
       - name: Record the probe evidence
         if: steps.evidence.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           pwsh -NoProfile -ExecutionPolicy Bypass -File .probe-evidence/.github/probe-evidence/record.ps1 \
             -Bin "$(cygpath -w "$SVZ_BIN")" -Out .probe-evidence/out -Leg windows-amd64
@@ -1394,6 +1394,16 @@ jobs:
           CRASHER_W=$(cygpath -w "${GITHUB_WORKSPACE}/crasher.exe")
           pwsh -NoProfile -ExecutionPolicy Bypass -File agent/e2e/scenario-battery.ps1 \
             -Sv "$SV_W" -Crasher "$CRASHER_W"
+
+      # agent's validate-probe.sh, as every other leg runs it, on the document
+      # recorded above; in release mode, which records nothing, on a new one.
+      - name: Validate the probe document
+        if: ${{ !cancelled() && env.SVZ_BIN != '' }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          lane=.probe-evidence; [ -d "$lane" ] || lane=.release-lane
+          bash "$lane/.github/probe-evidence/validate-document.sh" agent/e2e/validate-probe.sh "$SVZ_BIN" .probe-evidence/out/probe.1.json
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
@@ -1575,7 +1585,7 @@ jobs:
       - name: Record the probe evidence
         if: steps.evidence.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           pwsh -NoProfile -ExecutionPolicy Bypass -File .probe-evidence/.github/probe-evidence/record.ps1 \
             -Bin "$(cygpath -w "$SVZ_BIN")" -Out .probe-evidence/out -Leg windows-arm64
@@ -1594,6 +1604,16 @@ jobs:
           CRASHER_W=$(cygpath -w "${GITHUB_WORKSPACE}/crasher.exe")
           pwsh -NoProfile -ExecutionPolicy Bypass -File agent/e2e/scenario-battery.ps1 \
             -Sv "$SV_W" -Crasher "$CRASHER_W"
+
+      # agent's validate-probe.sh, as every other leg runs it, on the document
+      # recorded above; in release mode, which records nothing, on a new one.
+      - name: Validate the probe document
+        if: ${{ !cancelled() && env.SVZ_BIN != '' }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          lane=.probe-evidence; [ -d "$lane" ] || lane=.release-lane
+          bash "$lane/.github/probe-evidence/validate-document.sh" agent/e2e/validate-probe.sh "$SVZ_BIN" .probe-evidence/out/probe.1.json
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}

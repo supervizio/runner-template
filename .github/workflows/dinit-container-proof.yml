@@ -47,7 +47,8 @@ jobs:
       # A DATED path, not a rolling one: the checksum below pins these exact
       # bytes, and a rolling URL would turn a routine upstream refresh into a
       # checksum failure with no visible cause.
-      ROOTFS_URL: https://repo.chimera-linux.org/live/latest/chimera-linux-x86_64-ROOTFS-20251220-full.tar.gz
+      # The dated folder: `latest` drops an image when the next one appears.
+      ROOTFS_URL: https://repo.chimera-linux.org/live/20251220/chimera-linux-x86_64-ROOTFS-20251220-full.tar.gz
       # From the project's own sha256sums.txt, verified to match the bytes
       # served. The container gets a root shell, so an unverified blob is not
       # acceptable here.
