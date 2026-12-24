@@ -6278,6 +6278,13 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
+      - name: Upgrade from the published version
+        env:
+          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'NOT TESTED, this run has the FreeBSD binary of the candidate, not its package' }}
+        run: |
+          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+
       - name: Verify the binary arrived
         run: |
           set -euo pipefail
@@ -6673,6 +6680,13 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
+      - name: Upgrade from the published version
+        env:
+          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'NOT TESTED, this run has the NetBSD binary of the candidate, not its package' }}
+        run: |
+          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+
       - name: Verify the binary arrived
         run: |
           set -euo pipefail
@@ -6775,7 +6789,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.openbsd != 'false') }}
     strategy:
       fail-fast: false
@@ -7007,6 +7021,17 @@ jobs:
           echo "packaged binary: x86-64, no NEEDED, no PT_INTERP"
           rm -rf usr
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: ${{ env.OPENBSD_PKG }}
+          ASSET: supervizio-openbsd-amd64.tgz
+          SHA256: 4e8dc1a5b272dc561999aa23be32f35eb4a52eba420fd8d305184fc0b1a8e0c5
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       - name: Check out the leg's scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -7038,6 +7063,9 @@ jobs:
             set -e
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
+
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
 
             # The real install path: install.sh prefers the native package and
             # calls pkg_add, which is exactly what a user gets. No Go toolchain
@@ -7160,6 +7188,12 @@ jobs:
             echo "=== Uninstall ==="
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: openbsd
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       # agent's validate-probe.sh needs jq, and a release past its support window
       # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
@@ -7292,6 +7326,13 @@ jobs:
           repository: ${{ needs.resolve.outputs.source_repo }}
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
+
+      - name: Upgrade from the published version
+        env:
+          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'not applicable, it has no package for FreeBSD arm64' }}
+        run: |
+          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
 
       - name: Verify the binary arrived
         run: |
@@ -7506,6 +7547,13 @@ jobs:
           repository: ${{ needs.resolve.outputs.source_repo }}
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
+
+      - name: Upgrade from the published version
+        env:
+          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'not applicable, it has no package for NetBSD arm64' }}
+        run: |
+          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
 
       - name: Verify the binary arrived
         run: |
@@ -7841,6 +7889,21 @@ jobs:
           echo "aarch64, no NEEDED, no PT_INTERP"
           rm -rf usr
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: ${{ env.OPENBSD_PKG }}
+          ASSET: supervizio-openbsd-arm64.tgz
+          SHA256: 021b5023b6661001f3dc3cc869a354d268d2d5bcdee3129bf17ea39d10ca3150
+          # Emulated: the first and the last release of the list, and more time.
+          NOT_APPLICABLE: ${{ !contains(fromJSON('["7.3", "8.0"]'), matrix.release) && 'emulated guest, the 7.3 and 8.0 legs run it' || '' }}
+          UPGRADE_LIMIT: "1800"
+          UPGRADE_WAIT: "180"
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       - name: Check out the leg's scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -7874,6 +7937,9 @@ jobs:
             set -e
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
+
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
 
             echo "=== Install (package path) ==="
             # The real install path: install.sh prefers the native package and
@@ -7910,6 +7976,12 @@ jobs:
             # `set -e`, or blocks until the job timeout.
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: openbsd
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       # agent's validate-probe.sh needs jq, and a release past its support window
       # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.

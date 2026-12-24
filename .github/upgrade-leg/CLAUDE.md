@@ -45,4 +45,9 @@ first installation, and would be checked on something else.
 
 ## Which legs
 
-Debian (systemd, SysVinit), Rocky, openSUSE, Alpine OpenRC, Arch, Void.
+Debian (systemd, SysVinit), Rocky, openSUSE, Alpine OpenRC, Arch, Void;
+OpenBSD amd64, every release; OpenBSD arm64, emulated, the first and the last.
+
+- FreeBSD and NetBSD amd64 say NOT TESTED: a merge-lane run carries their
+  binary, and no package to upgrade to. The leg can run this the day it does.
+- FreeBSD and NetBSD arm64: the published version has no package for them.
