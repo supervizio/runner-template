@@ -1,4 +1,4 @@
-<!-- updated: 2026-09-30T00:00:00Z -->
+<!-- updated: 2026-12-25T00:00:00Z -->
 # .github/solarish-leg/
 
 `in-guest.sh` is what `e2e.yml`'s `e2e-illumos-amd64` (OmniOS r151054) and
@@ -16,7 +16,8 @@ What it asserts, in order:
    `online` AND hold a live supervizio that is still the same process five
    seconds later (`running`): a supervisor that exits at startup is `online`
    for an instant, its zombie listed as `<defunct>` by `svcs -p` — which is
-   how a startup refusal once passed this step.
+   how a startup refusal once passed this step. `main_pid` leaves out a child
+   the supervizio has just forked: until `execve` it has the same command line.
 2. In the merge lane, `../probe-evidence` records the probe and the system
    (advisory). Then `validate-probe.sh`, and `validate-detection.sh` against agent's
    `e2e/expected-matrix.json` column (`SVZ_KEY`: `omnios-amd64`,
