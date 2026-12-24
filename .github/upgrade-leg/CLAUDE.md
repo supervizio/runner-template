@@ -20,6 +20,7 @@ it is the kit's `e2e/upgrade-cycle.sh`, and this directory only runs it.
 | FAILED | exit 1 with a `[FAIL]` line | warning |
 | NOT TESTED | exit 77; the package refused, missing or different; a kit without the script | warning |
 | THE STEP BROKE | anything else: exit 2, the time limit, no result, exit 0 or 1 without its line | warning |
+| NOT TESTED, a warning that `UPGRADE_ENFORCED` never turns into an error | the agent run has no package of the candidate for this leg (FreeBSD, NetBSD) | warning |
 | (one line, no annotation) | release mode, which has no credential; a machine the published version has no package for | none |
 
 `UPGRADE_ENFORCED`, at the top of `e2e.yml`, is the one switch: only `'false'`
@@ -46,8 +47,10 @@ first installation, and would be checked on something else.
 ## Which legs
 
 Debian (systemd, SysVinit), Rocky, openSUSE, Alpine OpenRC, Arch, Void;
-OpenBSD amd64, every release; OpenBSD arm64, emulated, the first and the last.
+OpenBSD amd64, every release; OpenBSD arm64, emulated, the first and the last;
+FreeBSD and NetBSD amd64.
 
-- FreeBSD and NetBSD amd64 say NOT TESTED: a merge-lane run carries their
-  binary, and no package to upgrade to. The leg can run this the day it does.
+- FreeBSD and NetBSD amd64 install the raw binary for their own checks and
+  take the candidate's package for this step alone. An agent run that does not
+  make it says NOT TESTED.
 - FreeBSD and NetBSD arm64: the published version has no package for them.
