@@ -1,0 +1,185 @@
+# Runs .github/upgrade-leg with stand-ins for the published package, for gh and
+# for the kit's script: every verdict on a hosted machine, and the part that
+# runs in the machine under test on each kind of system e2e.yml gives it.
+#
+# e2e.yml's own legs cannot run from a branch (their environment is main-only),
+# so this is what shows, before a merge, that no outcome is taken for another
+# and that the machine is empty afterwards. It says nothing about the agent: no
+# product file is here. The guest releases, images and action pins are
+# e2e.yml's; move them together.
+name: Upgrade leg self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/upgrade-leg-selftest.yml'
+      - '.github/upgrade-leg/**'
+      - '.github/actions/qemu-vm/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-leg-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verdicts:
+    name: Every verdict, on the runner
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      # Under the same path as in e2e.yml's legs.
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .upgrade-leg
+          sparse-checkout: .github/upgrade-leg
+          persist-credentials: false
+      - name: shellcheck
+        run: find .upgrade-leg/.github/upgrade-leg -type f \( -name '*.sh' -o -name gh \) -exec shellcheck {} +
+      - run: .upgrade-leg/.github/upgrade-leg/selftest/runner.sh
+
+  guest:
+    name: ${{ matrix.guest }} ${{ matrix.arch }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        guest: [freebsd 15.1, netbsd 10.1, openbsd 7.3, openbsd 8.0, debian 13, alpine 3.23]
+        arch: [x86_64]
+        include:
+          - { guest: openbsd 7.3, arch: aarch64 }
+          - { guest: openbsd 8.0, arch: aarch64 }
+    steps:
+      - *checkout
+      - name: Split the guest's name
+        id: guest
+        env:
+          GUEST: ${{ matrix.guest }}
+        run: |
+          echo "os=${GUEST% *}" >> "$GITHUB_OUTPUT"
+          echo "release=${GUEST#* }" >> "$GITHUB_OUTPUT"
+      # A stage the machine leaves a result in, for the verdict to fetch.
+      - name: Assemble a stage
+        run: |
+          mkdir -p .upgrade-leg/stage/result
+          echo ready > .upgrade-leg/stage/state
+          echo stand-in > .upgrade-leg/stage/reason
+      # `uses:` takes no expression, hence one step per system with one script.
+      - if: steps.guest.outputs.os == 'freebsd'
+        uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with: &bsd
+          usesh: true
+          release: ${{ steps.guest.outputs.release }}
+          arch: ${{ matrix.arch }}
+          copyback: false
+          run: &run |
+            set -e
+            sh .upgrade-leg/.github/upgrade-leg/selftest/machine.sh .upgrade-leg/.github/upgrade-leg
+            cp /root/upgrade-leg/result/* .upgrade-leg/stage/result/
+      - if: steps.guest.outputs.os == 'netbsd'
+        uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
+        with: *bsd
+      - if: steps.guest.outputs.os == 'openbsd'
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with: *bsd
+      - if: steps.guest.outputs.os == 'debian'
+        uses: vmactions/debian-vm@626b64f9a6be64bbeaf3850f8bac2532d4e77db4 # v1.0.1
+        with: &linux
+          release: ${{ steps.guest.outputs.release }}
+          copyback: false
+          run: *run
+      - if: steps.guest.outputs.os == 'alpine'
+        uses: vmactions/alpine-vm@bbc5d76bdbe2d3497bdd8c6c7f09c94aa01c785e # v1.0.2
+        with: *linux
+      - name: The verdict reaches the runner
+        env:
+          GUEST: ${{ steps.guest.outputs.os }}
+          UPGRADE_FROM: 0.0.1
+          UPGRADE_ENFORCED: 'true'
+        run: .upgrade-leg/.github/upgrade-leg/report.sh | tee /dev/stderr | grep -q '::passed'
+
+  # The images e2e.yml's container legs build on, with what they add for this.
+  container:
+    name: ${{ matrix.name }} container
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian
+            image: debian:trixie
+            setup: apt-get update -qq && apt-get install -y -qq procps >/dev/null
+          - name: void
+            image: ghcr.io/void-linux/void-glibc-full@sha256:c23266033da422c47d350ae3f7bb4fdfecf543cc7693a90d1f343960f9767c57 # void-glibc-full:20260901R1
+            setup: 'true'
+    steps:
+      - *checkout
+      - name: Run in the container
+        env:
+          IMAGE: ${{ matrix.image }}
+          SETUP: ${{ matrix.setup }}
+        run: |
+          set -euo pipefail
+          # --init: something has to read the end of an orphan, as an init does.
+          docker run -d --init --name svz "$IMAGE" sleep 900 >/dev/null
+          docker exec svz sh -c "$SETUP"
+          docker cp -q .upgrade-leg/.github/upgrade-leg svz:/opt/leg
+          docker exec svz sh /opt/leg/selftest/machine.sh /opt/leg
+          docker exec svz cp -R /root/upgrade-leg /opt/upgrade-leg
+          mkdir -p .upgrade-leg/stage/result
+          echo ready > .upgrade-leg/stage/state
+          echo stand-in > .upgrade-leg/stage/reason
+      - name: The verdict reaches the runner
+        env:
+          CONTAINER: svz
+          UPGRADE_FROM: 0.0.1
+          UPGRADE_ENFORCED: 'true'
+        run: .upgrade-leg/.github/upgrade-leg/report.sh | tee /dev/stderr | grep -q '::passed'
+
+  # The guests of the qemu-vm action: a directory goes in, two come back.
+  qemu-vm:
+    name: qemu-vm rocky
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *checkout
+      - name: Assemble a stage, resolve the image
+        id: guest
+        run: |
+          set -euo pipefail
+          mkdir -p .upgrade-leg/stage/result
+          echo ready > .upgrade-leg/stage/state
+          echo stand-in > .upgrade-leg/stage/reason
+          dir=https://dl.rockylinux.org/pub/rocky/10/images/x86_64
+          name=$(.github/actions/qemu-vm/resolve-image.sh listing "$dir" 'Rocky-10-GenericCloud-Base-10\.[0-9]+-[0-9]{8}\.[0-9]+\.x86_64\.qcow2')
+          echo "url=$dir/$name" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/qemu-vm
+        with:
+          image-url: ${{ steps.guest.outputs.url }}
+          image-checksum-url: ${{ steps.guest.outputs.url }}.CHECKSUM
+          image-signature-url: ${{ steps.guest.outputs.url }}.CHECKSUM.asc
+          image-signing-key: .github/keys/rocky-linux-10-release-key.asc
+          image-signing-fingerprint: FC226859C0860BF0DDB95B085B106C736FEDFC85
+          files: |
+            .upgrade-leg/.github/upgrade-leg:/root/leg
+          copy-back: |
+            /root/other:.other
+            /root/upgrade-leg/result:.upgrade-leg/stage/result
+          run: |
+            mkdir /root/other && echo one > /root/other/first
+            sh /root/leg/selftest/machine.sh /root/leg
+      - name: Both directories came back
+        run: grep -qx one .other/first
+      - name: The verdict reaches the runner
+        env:
+          UPGRADE_FROM: 0.0.1
+          UPGRADE_ENFORCED: 'true'
+        run: .upgrade-leg/.github/upgrade-leg/report.sh | tee /dev/stderr | grep -q '::passed'

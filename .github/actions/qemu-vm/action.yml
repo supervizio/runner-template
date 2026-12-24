@@ -113,13 +113,15 @@ inputs:
     required: false
     default: ""
   files:
-    description: Newline-separated "src:dest" pairs copied into the guest before `run`
+    description: >-
+      Newline-separated "src:dest" pairs copied into the guest before `run`. A
+      directory is copied whole, as <dest>, which must not be there yet.
     required: false
     default: ""
   copy-back:
     description: >
-      One "guest-directory:workspace-directory" pair, copied out of the guest
-      after `run`, whether it passed or not. Advisory: a directory that is not
+      Newline-separated "guest-directory:workspace-directory" pairs, copied out
+      of the guest after `run`, whether it passed or not. Advisory: a directory that is not
       there is a warning. Empty (the default) copies nothing.
     required: false
     default: ""
@@ -409,7 +411,7 @@ runs:
           # the workspace and used to resolve to "$GITHUB_WORKSPACE//abs/path".
           case "$src" in /*) abs="$src" ;; *) abs="$GITHUB_WORKSPACE/$src" ;; esac
           [ -e "$abs" ] || { echo "::error::files: '$abs' does not exist" >&2; exit 1; }
-          scp -i vmkey -P "$SSH_PORT" -o StrictHostKeyChecking=no \
+          scp -r -i vmkey -P "$SSH_PORT" -o StrictHostKeyChecking=no \
               -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
               "$abs" "root@127.0.0.1:$dst"
         done
@@ -454,10 +456,14 @@ runs:
         COPY_BACK: ${{ inputs.copy-back }}
       run: |
         cd "$VMDIR"
-        dst="$GITHUB_WORKSPACE/${COPY_BACK#*:}"
-        mkdir -p "$dst"
-        timeout 120 $SSH_CMD root@127.0.0.1 "cd '${COPY_BACK%%:*}' && tar cf - ." < /dev/null | tar -xf - -C "$dst" \
-          || echo "::warning::copy-back: nothing came back from ${COPY_BACK%%:*}"
+        printf '%s\n' "$COPY_BACK" | while IFS= read -r pair; do
+          pair="$(printf '%s' "$pair" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          [ -n "$pair" ] || continue
+          dst="$GITHUB_WORKSPACE/${pair#*:}"
+          mkdir -p "$dst"
+          timeout 120 $SSH_CMD root@127.0.0.1 "cd '${pair%%:*}' && tar cf - ." < /dev/null | tar -xf - -C "$dst" \
+            || echo "::warning::copy-back: nothing came back from ${pair%%:*}"
+        done
 
     - name: Tear the guest down
       if: always()
