@@ -115,6 +115,11 @@ show_where() {
           (Get-Process -Id \$id).Threads |
             Format-Table Id,ThreadState,WaitReason,TotalProcessorTime -AutoSize | Out-String -Width 160
         }" ;;
+    # A line for each thread: a program can hang in any of them.
+    OpenBSD)
+      ps -A -H -o pid,tid,ppid,stat,wchan,ucomm ;;
+    NetBSD)
+      ps -A -s -o pid,lid,ppid,stat,wchan,ucomm ;;
     *)
       ps -A -o pid,ppid,stat,wchan,ucomm ;;
   esac
