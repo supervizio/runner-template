@@ -602,7 +602,7 @@ jobs:
       matrix:
         include:
           - { distro: ubuntu,  image: "ubuntu:24.04", bundle: linux-amd64 }
-          - { distro: alpine,  image: "alpine:3.21",  bundle: linux-amd64-musl }
+          - { distro: alpine,  image: "alpine:3.25",  bundle: linux-amd64-musl }
           - { distro: scratch, image: "scratch",      bundle: linux-amd64-musl }
     steps:
       # A kodflow-ci App token for supervizio/libprobe alone, minted here because
