@@ -3,8 +3,9 @@
 
 What `e2e.yml`'s merge-lane legs leave behind so that the metrics the agent
 publishes can be compared, later and elsewhere, with what the system says of
-itself. This directory records; it judges nothing, but for one file:
-`validate-document.sh` runs agent's own validator on the Windows document.
+itself. This directory records; it judges nothing, but for two files, which run
+agent's own validators on what was recorded: `validate-document.sh` and
+`compare-detection.sh`.
 
 | File | Runs | Does |
 |---|---|---|
@@ -15,6 +16,7 @@ itself. This directory records; it judges nothing, but for one file:
 | `collect.sh` | runner | picks the files by name, refuses a token's shape, warns when `probe.1.json` is missing |
 | `../actions/probe-evidence` | runner, last step of a leg | brings the files back from a vmactions guest, `collect.sh`, one-day upload |
 | `validate-document.sh` | Windows runners, a step of its own | agent's `validate-probe.sh` on the recorded document, or on a new one in release mode, which records nothing: a refusal is a red leg. A staged validator that does not know Windows judges nothing, and the log says so |
+| `compare-detection.sh` | runner, a step of its own after the upload | agent's `validate-detection.sh`: system, environment, init and package manager against the leg's entry of `expected-matrix.json`. A difference is a red leg, but for the entries the script lists as unsettled, where it is a warning. A leg without an entry there, or without a document, is not compared, and a warning says so. An entry has the leg's name, but for the older ones the script lists. Merge lane only |
 | `selftest/` | `probe-evidence-selftest.yml` | stand-in binary, `check.py`, `gaps.txt`; no product file |
 
 ## The artifact, `probe-doc-<leg>`
@@ -94,7 +96,8 @@ there says nothing about the agent.
 - Counters no command of the system prints, such as the multicast packets of a
   FreeBSD, NetBSD or OpenBSD interface.
 - `e2e-linux-exotic`: qemu-user runs the agent for another architecture on the
-  x86 host's kernel, so both sides would describe the host, not the target.
+  x86 host's kernel, so both sides would describe the host, not the target. Its
+  own probe document is compared with `expected-matrix.json` all the same.
 - What a virtual machine or a container cannot show: `selftest/gaps.txt`, per
   system, with the reason. The self-test fails on a gap that is not listed, and
   on a listed one that closed.
