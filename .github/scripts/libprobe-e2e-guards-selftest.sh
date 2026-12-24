@@ -67,6 +67,12 @@ windows() {
   run bash "$guards" percent-check state report.json
   rmdir "$(cygpath -u "$SYSTEMROOT")/System32/%Selftest%"
   has "is seen too" '^::error::created by .*/System32/%Selftest%'
+
+  echo "--- the TCP/IP diagnostics counters"
+  run bash "$guards" tcpip-counters
+  has "both objects are asked for" "^counters of 'TCPIP Performance Diagnostics \(Per-CPU\)':"
+  has "typeperf answers" '^\\TCPIP Performance Diagnostics|^Error:'
+  has "never a failure" '^rc=0$'
 }
 
 macos() {

@@ -241,6 +241,13 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: sh "$PLAN" report bundle "report-${{ matrix.platform }}.json"
+      # What the report may call absent, against what the system has. No check.
+      - name: The TCP/IP diagnostics counters this Windows has
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: bash
+        run: bash "$GUARDS" tcpip-counters
       # Both checks need metrics_report, and nothing else of the bundle. They
       # end within a minute; what they say and when they fail is in $GUARDS.
       - name: No folder named after a variable
