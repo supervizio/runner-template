@@ -94,6 +94,8 @@ env:
   # concluded, so a red leg lists every failing executable; then
   # metrics_report. The plan runner is this repository's.
   PLAN: .github/scripts/libprobe-e2e-plan.sh
+  # What the library must not do to the machine, checked on Windows and macOS.
+  GUARDS: .github/scripts/libprobe-e2e-guards.sh
   # Seconds one stage may take. The longest seen took 331 (windows-amd64).
   STAGE_LIMIT_S: "600"
   # The release the OpenBSD bundles were linked for (see the boot step).
@@ -208,6 +210,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/scripts/libprobe-e2e-plan.sh
+            /.github/scripts/libprobe-e2e-guards.sh
       - name: Download the test bundle (binaries and a plan, no source)
         shell: bash
         env:
@@ -217,6 +220,11 @@ jobs:
           set -euo pipefail
           gh run download "$SOURCE_RUN_ID" -R "$SOURCE_REPO" -n "$BUNDLE" -D bundle
           sh "$PLAN" check bundle
+      - name: Note the names with a percent sign
+        if: ${{ runner.os == 'Windows' }}
+        continue-on-error: true
+        shell: bash
+        run: bash "$GUARDS" percent-note "$RUNNER_TEMP/percent-names"
       # native-lost and report know this step by its name. Its limit is under
       # the job's, so that the metrics report is still written after it. bash,
       # on all six: it gives each stage a process group, to be stopped as one.
@@ -228,6 +236,18 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: sh "$PLAN" report bundle "report-${{ matrix.platform }}.json"
+      # Both checks need metrics_report, and nothing else of the bundle. They
+      # end within a minute; what they say and when they fail is in $GUARDS.
+      - name: No folder named after a variable
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash "$GUARDS" percent-check "$RUNNER_TEMP/percent-names" "report-${{ matrix.platform }}.json"
+      - name: Root starts no program of an ordinary account
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash "$GUARDS" root-tools bundle
       - name: Upload metrics report
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
