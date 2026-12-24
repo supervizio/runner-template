@@ -303,7 +303,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && { echo "no kodflow-ci App token, skipping"; exit 0; }
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -535,7 +535,7 @@ jobs:
             STATE="failure"
             DESC="Failed"
           fi
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -601,7 +601,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && { echo "no kodflow-ci App token, skipping"; exit 0; }
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -797,7 +797,7 @@ jobs:
             STATE="failure"
             DESC="Failed"
           fi
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -845,7 +845,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/macos-x86_64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -983,7 +983,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/macos-x86_64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -1018,7 +1018,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && { echo "no kodflow-ci App token, skipping"; exit 0; }
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -1204,7 +1204,7 @@ jobs:
             STATE="failure"
             DESC="Failed"
           fi
-          curl -sf -X POST \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
@@ -1269,7 +1269,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/windows/amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -1422,7 +1422,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/windows/amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -1479,7 +1479,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/windows/arm64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -1632,7 +1632,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/windows/arm64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -1685,7 +1685,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/artix-dinit","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -1842,7 +1842,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/artix-dinit\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -1877,7 +1877,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/debian-sysvinit","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -2040,7 +2040,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/debian-sysvinit\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -2076,7 +2076,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/alpine-openrc","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -2261,7 +2261,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/alpine-openrc\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -2296,7 +2296,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/debian-systemd","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -2475,7 +2475,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/debian-systemd\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -2510,7 +2510,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/rocky-systemd","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -2709,7 +2709,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/rocky-systemd\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -2755,7 +2755,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/opensuse-zypper","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -2948,7 +2948,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/opensuse-zypper\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -3001,7 +3001,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/arch-pacman","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -3193,7 +3193,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/arch-pacman\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -3240,7 +3240,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/alpine-runit","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -3432,7 +3432,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/alpine-runit\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -3479,7 +3479,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/alpine-s6","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -3671,7 +3671,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/alpine-s6\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -3730,7 +3730,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/vm/void-xbps","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -3915,7 +3915,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/vm/void-xbps\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -4001,7 +4001,7 @@ jobs:
           TARGET: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "$(jq -nc --arg c "$CONTEXT" --arg u "$TARGET" '{state:"pending", context:$c, description:"Running...", target_url:$u}')"
 
@@ -4266,7 +4266,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "$JOB_STATUS" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "$(jq -nc --arg s "$STATE" --arg c "$CONTEXT" --arg d "$DESC" --arg u "$TARGET" '{state:$s, context:$c, description:$d, target_url:$u}')"
 
@@ -4336,7 +4336,7 @@ jobs:
           TARGET: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "$(jq -nc --arg c "$CONTEXT" --arg u "$TARGET" '{state:"pending", context:$c, description:"Running...", target_url:$u}')"
 
@@ -4603,7 +4603,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "$JOB_STATUS" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "$(jq -nc --arg s "$STATE" --arg c "$CONTEXT" --arg d "$DESC" --arg u "$TARGET" '{state:$s, context:$c, description:$d, target_url:$u}')"
 
@@ -5049,7 +5049,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/linux-arm64/${{ matrix.name }}","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -5280,7 +5280,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/linux-arm64/${{ matrix.name }}\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -5574,7 +5574,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/linux-exotic/${{ matrix.name }}","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -5872,7 +5872,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/linux-exotic/${{ matrix.name }}\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -5907,7 +5907,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/freebsd-amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -6066,7 +6066,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/freebsd-amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -6120,7 +6120,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/freebsd-14-amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -6255,7 +6255,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/freebsd-14-amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -6290,7 +6290,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/netbsd-amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -6445,7 +6445,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/netbsd-amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -6526,7 +6526,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/openbsd-amd64/${{ matrix.release }}","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -6863,7 +6863,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/openbsd-amd64/${{ matrix.release }}\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -6898,7 +6898,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/freebsd-arm64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -7097,7 +7097,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/freebsd-arm64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -7132,7 +7132,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/netbsd-arm64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -7327,7 +7327,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/netbsd-arm64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -7426,7 +7426,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/bsd/openbsd-arm64/${{ matrix.release }}","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -7652,7 +7652,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/bsd/openbsd-arm64/${{ matrix.release }}\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -7729,7 +7729,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/illumos/omnios-amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -7861,7 +7861,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/illumos/omnios-amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -7896,7 +7896,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           [ -z "$GH_TOKEN" ] && exit 0
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d '{"state":"pending","context":"e2e/solaris/amd64","description":"Running...","target_url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}'
 
@@ -8028,7 +8028,7 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           STATE="success"; DESC="Passed"
           if [ "${{ job.status }}" != "success" ]; then STATE="failure"; DESC="Failed"; fi
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+          curl -sS --fail-with-body -w '%{onerror}\n::warning::commit status not posted: HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
             -d "{\"state\":\"$STATE\",\"context\":\"e2e/solaris/amd64\",\"description\":\"$DESC\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
 
@@ -8221,6 +8221,13 @@ jobs:
             fi
           fi
 
+      - name: Checkout the status poster
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+          path: .rt
+
       - name: Report final status
         # !cancelled() matters now that `cancelled` counts as a failure below:
         # `if: always()` on this job makes it run even when the whole run was
@@ -8230,19 +8237,20 @@ jobs:
         # verdict at all — green would be a lie, and red would blame the SHA for
         # legs the operator chose not to run.
         if: ${{ !cancelled() && needs.resolve.outputs.sha != '' && github.event.inputs.arm_only != 'true' }}
-        continue-on-error: true
+        # No continue-on-error: the consumer waits for this status, so a refused
+        # one has to show as a failure here rather than as two hours of silence.
+        # The steps after this one all run regardless (!cancelled, always).
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           STATE: ${{ steps.verdict.outputs.state }}
           DESC: ${{ steps.verdict.outputs.description }}
+          CONTEXT: e2e/runner-template
+          SOURCE_REPO: ${{ needs.resolve.outputs.source_repo }}
+          SOURCE_SHA: ${{ needs.resolve.outputs.sha }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -z "$GH_TOKEN" ] && { echo "no kodflow-ci App token, skipping"; exit 0; }
-          curl -sf -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ needs.resolve.outputs.source_repo }}/statuses/${{ needs.resolve.outputs.sha }}" \
-            -d "$(jq -nc --arg s "$STATE" --arg d "$DESC" --arg u "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-                  '{state:$s, context:"e2e/runner-template", description:$d, target_url:$u}')"
+          bash .rt/.github/scripts/post-status.sh
 
       - name: Dispatch callback to agent repo
         # Same reason as the status above: a cancelled run must not tell agent
