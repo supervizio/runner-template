@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Stand-in for gh: `gh release download`, as FAKE_GH says.
+set -eu
+echo call >> "$FAKE_CALLS"
+[ "${GH_TOKEN:-}" = "$FAKE_TOKEN" ] || { echo "no token" >&2; exit 4; }
+case "$*" in *"$FAKE_TOKEN"*) echo "the token is an argument" >&2; exit 5 ;; esac
+[ "$1 $2 $3 $4 $5 $6" = "release download v0.0.1 --repo supervizio/agent --pattern" ] || { echo "arguments: $*" >&2; exit 6; }
+case "$FAKE_GH" in
+  good) echo "stand-in for the published package" > "$9/$7" ;;
+  other) echo "other bytes" > "$9/$7" ;;
+  empty) : > "$9/$7" ;;
+  403) echo "gh: Resource not accessible by integration (HTTP 403) $GH_TOKEN" >&2; exit 1 ;;
+  404) echo "release not found (HTTP 404)" >&2; exit 1 ;;
+  *) exit 7 ;;
+esac

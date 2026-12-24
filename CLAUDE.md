@@ -17,6 +17,7 @@ the agent run that asked (`.github/workflows/CLAUDE.md`).
 | `release-contract/` | the release contract (below) |
 | `.github/actions/qemu-vm/` | the QEMU guest action used by `e2e.yml`'s Linux legs and by the proof workflows |
 | `.github/bsd-leg/` | how `e2e.yml`'s BSD legs judge the probe: recorded in the guest, validated on the runner, nothing installed from a package mirror |
+| `.github/upgrade-leg/` | how legs of `e2e.yml` upgrade the published agent to the candidate before their own checks, and what each outcome is called |
 | `.github/solarish-leg/` | what `e2e.yml`'s illumos (OmniOS) and Solaris legs run in their guest: agent's binary and IPS archive, each installed through install.sh and run under SMF |
 | `.github/nixos-leg/` | the NixOS system `e2e.yml`'s `nixos-nix` legs boot to install agent's Nix flake |
 | everything else (`.devcontainer/`, `AGENTS.md`, the sections after this one) | the devcontainer template this repository was created from; it describes the template, not the E2E work |
