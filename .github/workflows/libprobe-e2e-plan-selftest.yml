@@ -1,0 +1,82 @@
+# Runs the self-test of .github/scripts/libprobe-e2e-plan.sh, with stand-in
+# stages, on every kind of system external-e2e.yml runs it on: what happens to a
+# stage that never ends depends on the system's shell, process list and tools.
+#
+# external-e2e.yml's own legs cannot run from a branch (their environment is
+# main-only), so this is what shows, before a merge, that a hang is reported and
+# stopped there. No product file is here.
+#
+# The guests' releases and action pins are external-e2e.yml's. Move them together.
+name: E2E plan runner self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/libprobe-e2e-plan-selftest.yml'
+      - '.github/scripts/libprobe-e2e-plan.sh'
+      - '.github/scripts/libprobe-e2e-plan-selftest.sh'
+
+permissions:
+  contents: read
+
+env:
+  SELFTEST: .github/scripts/libprobe-e2e-plan-selftest.sh
+
+jobs:
+  hosted:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-26.04-arm, windows-latest, windows-11-arm, macos-26-intel, macos-26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: With bash, as external-e2e.yml does
+        shell: bash
+        run: sh "$SELFTEST" bash
+      - name: With the other shells of Linux
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sh "$SELFTEST" dash
+          command -v busybox >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq busybox-static; }
+          sh "$SELFTEST" busybox sh
+
+  guest:
+    name: ${{ matrix.guest }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        guest: [FreeBSD, OpenBSD, NetBSD]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # `uses:` takes no expression, hence three steps with one script.
+      - name: FreeBSD 15.1
+        if: ${{ matrix.guest == 'FreeBSD' }}
+        uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with:
+          release: '15.1'
+          usesh: true
+          run: &selftest sh .github/scripts/libprobe-e2e-plan-selftest.sh sh
+      - name: OpenBSD 7.9
+        if: ${{ matrix.guest == 'OpenBSD' }}
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: '7.9'
+          usesh: true
+          run: *selftest
+      - name: NetBSD 10.1
+        if: ${{ matrix.guest == 'NetBSD' }}
+        uses: vmactions/netbsd-vm@c8a0d7ddb84619a7a8cc4e652efa7950b3fd9f92 # v1.5.2
+        with:
+          release: '10.1'
+          usesh: true
+          run: *selftest
