@@ -62,12 +62,12 @@ permissions:
   packages: read
 
 # The upgrade of the published version, in every leg that runs it
-# (.github/upgrade-leg/CLAUDE.md). UPGRADE_ENFORCED is the one switch: while it
-# is 'false', a verdict other than "passed" is a warning; with 'true' the leg
-# fails. Moving UPGRADE_FROM moves every SHA256 beside an ASSET too.
+# (.github/upgrade-leg/CLAUDE.md). UPGRADE_ENFORCED is the one switch: with
+# 'true' a verdict other than "passed" fails the leg, with 'false' it warns.
+# UPGRADE_FROM is written here only; it moves with every SHA256 beside an ASSET.
 env:
   UPGRADE_FROM: 0.6.0
-  UPGRADE_ENFORCED: 'false'
+  UPGRADE_ENFORCED: 'true'
 
 concurrency:
   group: e2e-${{ github.event.client_payload.sha || inputs.sha || github.run_id }}
@@ -7393,12 +7393,15 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
+      # The other legs' scripts, for their self-test to be this leg's too.
+      - *upgrade-scripts
       - name: Upgrade from the published version
         env:
-          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'not applicable, it has no package for FreeBSD arm64' }}
+          MODE: ${{ inputs.mode }}
+          NOT_APPLICABLE: not applicable, it has no package for FreeBSD arm64
         run: |
-          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
-          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+          .upgrade-leg/.github/upgrade-leg/prepare.sh
+          .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Verify the binary arrived
         run: |
@@ -7614,12 +7617,15 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
+      # The other legs' scripts, for their self-test to be this leg's too.
+      - *upgrade-scripts
       - name: Upgrade from the published version
         env:
-          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'not applicable, it has no package for NetBSD arm64' }}
+          MODE: ${{ inputs.mode }}
+          NOT_APPLICABLE: not applicable, it has no package for NetBSD arm64
         run: |
-          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
-          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+          .upgrade-leg/.github/upgrade-leg/prepare.sh
+          .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Verify the binary arrived
         run: |

@@ -67,11 +67,13 @@ grep -qF '[FAIL] 100% &lt;gone&gt;' "$tmp/summary" || { echo "::error::the summa
 verdict "exit 1, enforced" error "FAILED: the upgrade lost something" 1 "CANDIDATE_SAYS=EXIT=1 SAY='[FAIL] stand-in'" ENFORCED=true
 verdict "exit 1 without a failed check" warning "THE STEP BROKE: exit 1 without" 0 "CANDIDATE_SAYS=EXIT=1"
 verdict "exit 2" warning "THE STEP BROKE: exit 2" 0 "CANDIDATE_SAYS=EXIT=2 LEAVE=yes"
+verdict "exit 2, enforced" error "THE STEP BROKE: exit 2" 1 "CANDIDATE_SAYS=EXIT=2" ENFORCED=true
 verdict "exit 77" warning "NOT TESTED: no init here" 0 "CANDIDATE_SAYS=EXIT=77 LEAVE=yes SAY='[UNTESTED] no init here'"
 verdict "exit 77, enforced" error "NOT TESTED: no init here" 1 "CANDIDATE_SAYS=EXIT=77 SAY='[UNTESTED] no init here'" ENFORCED=true
 verdict "a mistyped switch enforces" error "NOT TESTED: no init here" 1 "CANDIDATE_SAYS=EXIT=77 SAY='[UNTESTED] no init here'" ENFORCED=False
 verdict "a script that never ends" warning "THE STEP BROKE: stopped after 5 s" 0 "CANDIDATE_SAYS=SAY=hang LEAVE=yes" UPGRADE_LIMIT=5
 verdict "a machine that never answers" warning "THE STEP BROKE: no result came back" 0 MACHINE=no
+verdict "a machine that never answers, enforced" error "THE STEP BROKE: no result came back" 1 MACHINE=no ENFORCED=true
 verdict "a refused token" warning "NOT TESTED: old.pkg could not be downloaded (HTTP 403)" 0 GH=403
 [ "$(wc -l < "$FAKE_CALLS")" = 2 ] || { echo "::error::a failed download is tried twice"; exit 1; }
 verdict "a refused token, enforced" error "NOT TESTED: old.pkg could not be downloaded (HTTP 403)" 1 GH=403 ENFORCED=true
@@ -79,13 +81,15 @@ verdict "no such package" warning "NOT TESTED: old.pkg could not be downloaded (
 verdict "an empty file" warning "NOT TESTED: old.pkg could not be downloaded (no answer)" 0 GH=empty
 verdict "other bytes" warning "NOT TESTED: old.pkg differs from the published one" 0 GH=other
 if grep -Eq '[0-9a-f]{64}' "$tmp/out" "$tmp/verdict" "$tmp/summary"; then echo "::error::a mismatch prints a hash"; exit 1; fi
+verdict "other bytes, enforced" error "NOT TESTED: old.pkg differs from the published one" 1 GH=other ENFORCED=true
 verdict "no hash in the workflow" warning "THE STEP BROKE: no SHA-256" 0 SHA256=
 verdict "no candidate" warning "THE STEP BROKE: the candidate's package" 0 CANDIDATE=/nonexistent
 verdict "a kit from before the script" warning "NOT TESTED: this kit has no" 0 KIT=/nonexistent
-verdict "a run without the package" warning "NOT TESTED, stand-in has the binary only" 0 CANDIDATE= "NO_CANDIDATE=stand-in has the binary only" ENFORCED=true
+# Enforced, and green all the same: neither says anything against the candidate.
+verdict "a run without the package, enforced" warning "NOT TESTED, stand-in has the binary only" 0 CANDIDATE= "NO_CANDIDATE=stand-in has the binary only" ENFORCED=true
 [ ! -s "$FAKE_CALLS" ] || { echo "::error::a run without the package asks for the published one"; exit 1; }
 verdict "a package where it may be absent" notice "passed" 0 "CANDIDATE_SAYS=$conclusion" "NO_CANDIDATE=stand-in has the binary only"
 verdict "release mode" none "does not apply to a release candidate" 0 MODE=release GH_TOKEN= CANDIDATE= KIT=/nonexistent ENFORCED=true
 [ ! -s "$FAKE_CALLS" ] || { echo "::error::release mode asks for the published package"; exit 1; }
-verdict "no package for this machine" none "0.0.1 has no package for it" 0 "NOT_APPLICABLE=0.0.1 has no package for it" GH_TOKEN= SHA256= ENFORCED=true
+verdict "no package for this machine, enforced" none "0.0.1 has no package for it" 0 "NOT_APPLICABLE=0.0.1 has no package for it" GH_TOKEN= SHA256= ENFORCED=true
 [ ! -s "$FAKE_CALLS" ] || { echo "::error::a leg without a package asks for one"; exit 1; }
