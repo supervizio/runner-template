@@ -128,6 +128,20 @@ if [ -n "$windows" ]; then
   if [ "$n" = 0 ]; then say ok "the native stage and its child are gone"; else say BAD "native processes left: $n"; fi
 fi
 
+# --- no program can be loaded -------------------------------------------------
+stand_in unloaded <<'EOF'
+echo "ld.so: unloaded: can't load library 'libc.so.104.0'" >&2
+exit 137
+EOF
+printf 'run one bin/unloaded\nrun two bin/unloaded\n' >"$b/plan.txt"
+"$@" "$here/libprobe-e2e-plan.sh" tests "$b" >"$work/log" 2>&1; echo "rc=$?" >>"$work/log"
+has "a bundle nothing of which can be loaded" "^UNLOADABLE every program: ld\.so: unloaded: can't load library 'libc\.so\.104\.0'\$"
+has "says so once" '^::error::this system can load no program of the bundle'
+has "and fails" '^rc=1$'
+echo "run three bin/fails" >>"$b/plan.txt"
+"$@" "$here/libprobe-e2e-plan.sh" tests "$b" >"$work/log" 2>&1
+if grep -q '^UNLOADABLE' "$work/log"; then say BAD "one program that ran is enough to take the line back"; else say ok "not when one program ran"; fi
+
 # --- all green -------------------------------------------------------------
 echo "run only bin/ok" >"$b/plan.txt"
 "$@" "$here/libprobe-e2e-plan.sh" tests "$b" >"$work/log" 2>&1; echo "rc=$?" >>"$work/log"

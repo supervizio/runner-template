@@ -14,6 +14,8 @@
 # Each stage leaves two lines, which external-e2e.yml's report job reads back:
 #   BEGIN <stage> at <UTC time>
 #   PASSED|FAILED|STOPPED <stage> (<why>, <n> s)
+# and when the system could load none of the programs, one more at the end:
+#   UNLOADABLE every program: <what the loader said of the first>
 #
 # Plan grammar, one stage per line, single spaces:
 #   run    <stage> bin/<file> [args...]
@@ -229,8 +231,21 @@ run_stage() {
   exec 4<&-
 }
 
+# What the system's loader said, when the stage is a program it could not load:
+# nothing of the program ran, so the loader's words are the first there are.
+# OpenBSD; FreeBSD and NetBSD; Linux (glibc, musl); macOS; Windows (Git Bash).
+loader_said() {
+  head -n 3 "$tmp/out" | tr -d '\r' | grep -E \
+    -e "^ld\.so: .*can't load library" \
+    -e 'Shared object "[^"]*" not found' -e ': version [A-Z_0-9.]+ required by .* not (found|defined)' \
+    -e "version .GLIBC[A-Z_0-9.]*' not found" -e 'error while loading shared libraries: ' \
+    -e '^Error (loading shared library|relocating) ' \
+    -e '^dyld(\[[0-9]+\])?: (Library not loaded|Symbol not found)' |
+    head -n 1 | tr -cd 'A-Za-z0-9 _.,:/+()\042\047-' | cut -c 1-160
+}
+
 tests() {
-  b=$1 failed="" n=0 pid=""
+  b=$1 failed="" n=0 pid="" unloaded=0 loader=""
   limit=${E2E_STAGE_LIMIT_S:-600} grace=${E2E_STAGE_GRACE_S:-10}
   case "$limit" in ''|*[!0-9]*) die "E2E_STAGE_LIMIT_S is not a number of seconds: $limit" ;; esac
   case "$grace" in ''|*[!0-9]*) die "E2E_STAGE_GRACE_S is not a number of seconds: $grace" ;; esac
@@ -254,9 +269,15 @@ tests() {
       echo "PASSED $stage (exit 0, $(elapsed) s)"
     else
       echo "FAILED $stage (${why:-exit $rc}, $(elapsed) s)"; failed="$failed $stage"
+      said=$(loader_said)
+      if [ -n "$said" ]; then unloaded=$((unloaded + 1)); loader=${loader:-$said}; fi
     fi
   done < "$b/plan.txt"
   [ "$n" -gt 0 ] || die "plan has no run stage"
+  if [ "$unloaded" = "$n" ]; then
+    echo "UNLOADABLE every program: $loader"
+    die "this system can load no program of the bundle; was it linked for another release? $loader"
+  fi
   [ -z "$failed" ] || die "failed stages:$failed"
   echo "every stage passed ($n)"
 }

@@ -74,6 +74,11 @@ on:
         description: "Source run attempt"
         required: false
         default: "1"
+      openbsd_release:
+        description: "OpenBSD release the bundles were linked for"
+        type: choice
+        options: ["8.0", "7.9"]
+        default: "8.0"
 
 permissions:
   contents: read
@@ -99,7 +104,7 @@ env:
   # Seconds one stage may take. The longest seen took 331 (windows-amd64).
   STAGE_LIMIT_S: "600"
   # The release the OpenBSD bundles were linked for (see the boot step).
-  OPENBSD_RELEASE: ${{ github.event.client_payload.openbsd_release == '8.0' && '8.0' || '7.9' }}
+  OPENBSD_RELEASE: ${{ (github.event.client_payload.openbsd_release || github.event.inputs.openbsd_release) == '8.0' && '8.0' || '7.9' }}
 
 jobs:
   # --- Ack: set the pending commit status immediately, so the source repo's
@@ -765,8 +770,12 @@ jobs:
                 how = tolower($2) " " substr($0, index($0, "("))
                 if ($2 == "FAILED") failed = failed $3 " " substr($0, index($0, "(")) "; "
               }
+              $2 == "UNLOADABLE" && $3 == "every" && $4 == "program:" {
+                said = substr($0, index($0, ": ") + 2); gsub(/[^A-Za-z0-9 _.,:\/+()"\047-]/, "", said)
+              }
               END {
                 if (last == "") { print "no stage began"; exit }
+                if (said != "") { print "no program of the bundle can be loaded: " substr(said, 1, 160); exit }
                 if (how == "") how = "no end in the log" (end == "" ? "" : ", job ended at " end)
                 print (failed == "" ? "" : "failed: " failed) "last begun: " last " at " at ", " how
               }' "$log"
