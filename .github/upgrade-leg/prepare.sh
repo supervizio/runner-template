@@ -7,6 +7,8 @@
 # UPGRADE_FROM    the published version, X.Y.Z
 # ASSET, SHA256   its package for this machine, and what it must hash to
 # CANDIDATE       the package under test
+# NO_CANDIDATE    what to say when CANDIDATE is empty because this run of agent
+#                 has no package for the leg; unset, an empty one is a fault
 # KIT             where the tree of the candidate is (e2e/, setup/)
 # NOT_APPLICABLE  why this leg has nothing to upgrade, when it has not
 # UPGRADE_LIMIT, UPGRADE_WAIT  seconds: the whole script; each of its waits
@@ -36,6 +38,7 @@ trap 'end broken "prepare.sh failed at line $LINENO"' ERR
 
 [ "${MODE:-}" != release ] || end not-applicable "does not apply to a release candidate (no credential for the published package in release mode)"
 [ -z "${NOT_APPLICABLE:-}" ] || end not-applicable "$NOT_APPLICABLE"
+[ -n "${CANDIDATE:-}" ] || [ -z "${NO_CANDIDATE:-}" ] || end no-candidate "NOT TESTED, $NO_CANDIDATE"
 
 [[ "${SHA256:-}" =~ ^[0-9a-f]{64}$ ]] || end broken "no SHA-256 for ${ASSET:-the package} in the workflow"
 [ -f "$KIT/e2e/upgrade-cycle.sh" ] || end untested "this kit has no e2e/upgrade-cycle.sh"

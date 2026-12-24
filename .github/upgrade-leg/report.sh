@@ -6,7 +6,8 @@
 # CONTAINER         or the container, where the stage is /opt/upgrade-leg
 # UPGRADE_FROM      the published version
 # UPGRADE_ENFORCED  `false`: a verdict other than "passed" is a warning.
-#                   Anything else: it fails the leg.
+#                   Anything else: it fails the leg. A run without the
+#                   candidate's package warns whatever this says.
 #
 # Only one thing is a success: exit code 0 AND the script's own last line. What
 # was not tested, and a step that broke, have words of their own.
@@ -25,6 +26,12 @@ rm -rf "$stage/old" "$stage/new" "$stage/kit"
 if [ "$state" = not-applicable ]; then
   echo "Upgrade from $from: $reason"
   echo "Upgrade from $from: $reason" >> "$summary"
+  exit 0
+fi
+
+if [ "$state" = no-candidate ]; then
+  echo "Upgrade from $from: $reason" >> "$summary"
+  echo "::warning title=Upgrade from $from::$reason"
   exit 0
 fi
 
