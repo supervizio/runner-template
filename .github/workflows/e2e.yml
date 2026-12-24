@@ -522,6 +522,12 @@ jobs:
         with:
           leg: docker-amd64-${{ matrix.name }}
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'docker-amd64-${{ matrix.name }}' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -784,6 +790,12 @@ jobs:
         with:
           leg: docker-arm64-${{ matrix.name }}
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'docker-arm64-${{ matrix.name }}' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -973,6 +985,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: macos-amd64
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'macos-amd64' .probe-evidence/out bin/supervizio
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -1190,6 +1208,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: macos-arm64
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'macos-arm64' .probe-evidence/out bin/supervizio
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -1413,6 +1437,12 @@ jobs:
         with:
           leg: windows-amd64
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'windows-amd64' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -1622,6 +1652,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: windows-arm64
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'windows-arm64' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -1833,6 +1869,12 @@ jobs:
         with:
           leg: linux-amd64-artix-dinit
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-artix-dinit' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -2030,6 +2072,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: linux-amd64-debian-sysvinit
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-debian-sysvinit' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -2252,6 +2300,12 @@ jobs:
           leg: linux-amd64-alpine-openrc
           guest: alpine
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-alpine-openrc' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -2465,6 +2519,12 @@ jobs:
         with:
           leg: linux-amd64-debian-systemd
           guest: debian
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-debian-systemd' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -2699,6 +2759,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: linux-amd64-rocky-systemd
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-rocky-systemd' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -2938,6 +3004,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: linux-amd64-opensuse-zypper
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-opensuse-zypper' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -3184,6 +3256,12 @@ jobs:
         with:
           leg: linux-amd64-arch-pacman
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-arch-pacman' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -3423,6 +3501,12 @@ jobs:
           leg: linux-amd64-alpine-runit
           guest: alpine
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-alpine-runit' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -3661,6 +3745,12 @@ jobs:
         with:
           leg: linux-amd64-alpine-s6
           guest: alpine
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-alpine-s6' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -3905,6 +3995,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: linux-amd64-void-xbps
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-amd64-void-xbps' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -4255,6 +4351,12 @@ jobs:
         with:
           leg: linux-${{ matrix.arch }}-gentoo-portage
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-${{ matrix.arch }}-gentoo-portage' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -4591,6 +4693,12 @@ jobs:
         uses: ./.probe-evidence/.github/actions/probe-evidence
         with:
           leg: linux-${{ matrix.arch }}-nixos-nix
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-${{ matrix.arch }}-nixos-nix' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -5271,6 +5379,12 @@ jobs:
         with:
           leg: linux-arm64-${{ matrix.name }}
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-arm64-${{ matrix.name }}' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -5596,6 +5710,19 @@ jobs:
           tar -xf .packaging-inputs/packaging-inputs.tar -C .
           rm -rf .packaging-inputs
 
+      # For compare-detection.sh alone: these legs record nothing (see
+      # .github/probe-evidence/CLAUDE.md). Merge lane only.
+      - name: Check out the probe evidence scripts
+        id: evidence
+        if: inputs.mode != 'release'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .probe-evidence
+          sparse-checkout: |
+            .github/probe-evidence
+          persist-credentials: false
+
       # Release mode (validate-release.yml): no checkout of the private tree
       # and no cross-repo download. The kit of the tagged commit and this
       # leg's release assets, pulled by digest and proven against the
@@ -5801,6 +5928,16 @@ jobs:
             echo "::error::probe JSON is missing timestamp/os.platform/cpu.cores"
             docker exec svz head -c 2000 /opt/svz/probe.json; exit 1; }
           echo "OK: .timestamp, .os.platform and .cpu.cores > 0 all present"
+
+      # The document of the step above, compared as every other leg's is.
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          mkdir -p .probe-evidence/out
+          docker exec svz cat /opt/svz/probe.json > .probe-evidence/out/probe.1.json
+          timeout 45 docker exec svz /usr/local/bin/supervizio --inventory all > .probe-evidence/out/inventory.json || true
+          bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'linux-exotic-${{ matrix.name }}' .probe-evidence/out
 
       - name: Validate every probe field
         run: |
@@ -6057,6 +6194,12 @@ jobs:
           leg: freebsd-amd64
           guest: freebsd
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'freebsd-amd64' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -6242,6 +6385,12 @@ jobs:
         with:
           leg: freebsd-14-amd64
           guest: freebsd
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'freebsd-14-amd64' .probe-evidence/out
 
       - name: Report status (result)
         # !cancelled(), as in `report`'s final status: a run superseded by
@@ -6435,6 +6584,12 @@ jobs:
         with:
           leg: netbsd-amd64
           guest: netbsd
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'netbsd-amd64' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -6854,6 +7009,12 @@ jobs:
           leg: openbsd-${{ matrix.release }}-amd64
           guest: openbsd
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'openbsd-${{ matrix.release }}-amd64' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -7030,11 +7191,6 @@ jobs:
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
-            # For the advisory detection check on the runner. It never fails the leg.
-            sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
-               "$WS/.bsd-capture/probe-cap.json" "freebsd-arm64" || true
-            /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
-
             echo "=== Service cycle, through the init ==="
             sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
@@ -7058,27 +7214,6 @@ jobs:
           SVZ_EMULATED_CPU: "1"
         run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture FreeBSD e2e/validate-probe.sh
 
-      # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
-      # netbsd-arm64 entries in expected-matrix.json are seeded from their
-      # amd64 siblings, not captured from a real arm64 guest, so a
-      # mismatch means "correct the matrix" -- which is exactly what that
-      # file tells you to do -- and not "fail the leg". The first real
-      # capture is the authority; until then this reports without gating.
-      #
-      # probe-capabilities.sh, not raw `--probe`: the validator consumes
-      # the capability shape the bench feeds it, and `--probe` already
-      # emits JSON on its own (the `-f json` in validate-detection.sh's
-      # own usage comment is stale).
-      - name: Detection vs expected-matrix (advisory)
-        run: |
-          if [ -s .bsd-capture/probe-cap.json ] && [ -s .bsd-capture/inventory.json ]; then
-            sh e2e/validate-detection.sh "freebsd-arm64" \
-               .bsd-capture/probe-cap.json .bsd-capture/inventory.json --advisory \
-              || echo "::warning::detection drifted from expected-matrix for freebsd-arm64 - correct e2e/expected-matrix.json"
-          else
-            echo "::warning::could not capture probe/inventory dumps on freebsd-arm64 - detection not checked"
-          fi
-
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
         continue-on-error: true
@@ -7087,6 +7222,12 @@ jobs:
         with:
           leg: freebsd-arm64
           guest: freebsd
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'freebsd-arm64' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -7260,11 +7401,6 @@ jobs:
             sh "$WS/e2e/scenario-battery.sh" /usr/local/bin/supervizio \
               || { echo "::error::scenario-battery.sh failed"; exit 1; }
 
-            # For the advisory detection check on the runner. It never fails the leg.
-            sh "$WS/e2e/probe-capabilities.sh" /usr/local/bin/supervizio \
-               "$WS/.bsd-capture/probe-cap.json" "netbsd-arm64" || true
-            /usr/local/bin/supervizio --inventory all > "$WS/.bsd-capture/inventory.json" 2>/dev/null || true
-
             echo "=== Service cycle, through the init ==="
             sh "$WS/.bsd-leg/.github/bsd-leg/service-cycle.sh" "$WS" || exit 1
 
@@ -7288,27 +7424,6 @@ jobs:
           SVZ_EMULATED_CPU: "1"
         run: .bsd-leg/.github/bsd-leg/on-runner.sh .bsd-capture NetBSD e2e/validate-probe.sh
 
-      # Detection vs ground truth, ADVISORY. The freebsd-arm64 /
-      # netbsd-arm64 entries in expected-matrix.json are seeded from their
-      # amd64 siblings, not captured from a real arm64 guest, so a
-      # mismatch means "correct the matrix" -- which is exactly what that
-      # file tells you to do -- and not "fail the leg". The first real
-      # capture is the authority; until then this reports without gating.
-      #
-      # probe-capabilities.sh, not raw `--probe`: the validator consumes
-      # the capability shape the bench feeds it, and `--probe` already
-      # emits JSON on its own (the `-f json` in validate-detection.sh's
-      # own usage comment is stale).
-      - name: Detection vs expected-matrix (advisory)
-        run: |
-          if [ -s .bsd-capture/probe-cap.json ] && [ -s .bsd-capture/inventory.json ]; then
-            sh e2e/validate-detection.sh "netbsd-arm64" \
-               .bsd-capture/probe-cap.json .bsd-capture/inventory.json --advisory \
-              || echo "::warning::detection drifted from expected-matrix for netbsd-arm64 - correct e2e/expected-matrix.json"
-          else
-            echo "::warning::could not capture probe/inventory dumps on netbsd-arm64 - detection not checked"
-          fi
-
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
         continue-on-error: true
@@ -7317,6 +7432,12 @@ jobs:
         with:
           leg: netbsd-arm64
           guest: netbsd
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'netbsd-arm64' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
@@ -7643,6 +7764,12 @@ jobs:
           leg: openbsd-${{ matrix.release }}-arm64
           guest: openbsd
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'openbsd-${{ matrix.release }}-arm64' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -7852,6 +7979,12 @@ jobs:
           leg: illumos-amd64
           guest: omnios
 
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'illumos-amd64' .probe-evidence/out
+
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
         continue-on-error: true
@@ -8018,6 +8151,12 @@ jobs:
         with:
           leg: solaris-amd64
           guest: solaris
+
+      - name: Detection vs expected-matrix
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        run: bash .probe-evidence/.github/probe-evidence/compare-detection.sh 'solaris-amd64' .probe-evidence/out
 
       - name: Report status (result)
         if: always() && needs.resolve.outputs.sha != ''
