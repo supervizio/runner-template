@@ -22,6 +22,7 @@ GitHub-specific configurations: workflows, templates, and instructions.
 ├── scripts/check_run_retention.py # one-day uploads, no product bytes in the Actions cache (root CLAUDE.md, "Product runs")
 ├── bsd-leg/            # what e2e.yml's BSD legs run in the guest (record the probe) and on the runner (judge it)
 ├── probe-evidence/     # merge lane: records the probe beside the system's own numbers (probe-evidence/CLAUDE.md)
+├── upgrade-leg/        # merge lane: published version to candidate, on a leg's machine (upgrade-leg/CLAUDE.md)
 ├── solarish-leg/in-guest.sh # what e2e.yml's illumos and Solaris legs run in their guest
 ├── instructions/       # AI instructions (gitignored)
 ├── dependabot.yml      # Dependency updates

@@ -61,6 +61,14 @@ permissions:
   contents: read
   packages: read
 
+# The upgrade of the published version, in every leg that runs it
+# (.github/upgrade-leg/CLAUDE.md). UPGRADE_ENFORCED is the one switch: while it
+# is 'false', a verdict other than "passed" is a warning; with 'true' the leg
+# fails. Moving UPGRADE_FROM moves every SHA256 beside an ASSET too.
+env:
+  UPGRADE_FROM: 0.6.0
+  UPGRADE_ENFORCED: 'false'
+
 concurrency:
   group: e2e-${{ github.event.client_payload.sha || inputs.sha || github.run_id }}
   cancel-in-progress: true
@@ -1893,7 +1901,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -1996,6 +2004,26 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.deb" ] || mv "$found" "pkg/supervizio-amd64.deb"
           ls -l pkg/supervizio-amd64.deb
 
+      # Before the candidate is installed, the machine goes from the published
+      # version to it, and is emptied: .github/upgrade-leg/CLAUDE.md. The token is
+      # this step's alone, and the machine is never handed it.
+      - &upgrade-scripts
+        name: Check out the upgrade scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .upgrade-leg
+          sparse-checkout: .github/upgrade-leg
+          persist-credentials: false
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: pkg/supervizio-amd64.deb
+          ASSET: supervizio-amd64.deb
+          SHA256: 089b50d9b4681deb00e5bbfba2e2a634d7d4ad3118e85c513af39468379dcc8f
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       - name: Build a real SysVinit container
         run: |
           set -euo pipefail
@@ -2027,6 +2055,12 @@ jobs:
           [ "$pid1" = "init" ] || { echo "::error::PID 1 is '$pid1', expected init"; exit 1; }
           echo "PID 1 = $pid1, runlevel $(docker exec svz runlevel)"
 
+      - name: Upgrade the published version in the container
+        run: |
+          set -euo pipefail
+          docker cp -q .upgrade-leg/stage svz:/opt/upgrade-leg
+          docker exec svz sh /opt/upgrade-leg/in-machine.sh
+
       - name: Install under SysVinit, validate, uninstall
         run: |
           set -euo pipefail
@@ -2056,6 +2090,12 @@ jobs:
 
           echo "=== Uninstall ==="
           docker exec -e SUPERVIZIO_NON_INTERACTIVE=true svz sh /tmp/setup/uninstall.sh
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          CONTAINER: svz
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Collect the container console on failure
         if: failure()
@@ -2098,7 +2138,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -2212,6 +2252,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.apk" ] || mv "$found" "pkg/supervizio-amd64.apk"
           ls -l "pkg/supervizio-amd64.apk"
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: pkg/supervizio-amd64.apk
+          ASSET: supervizio-amd64.apk
+          SHA256: 1bac1297ff65dd3d317702bbf76cc37fdee9c6dee5f1a0f8a39300404ece406f
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       # cache-after-prepare caches the guest disk as 'prepare' leaves it, so
       # later runs boot it with psi=1 already on the kernel line. With the
       # default rsync sync, vmactions copies the runner's work tree into that
@@ -2262,6 +2313,9 @@ jobs:
             # `command -v`, never by /etc/os-release.
             export SUPERVIZIO_LOCAL_PKG="$WS/pkg/supervizio-amd64.apk"
 
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
+
             echo "=== Install ==="
             sh "$WS/setup/install.sh" || { echo "::error::install.sh failed"; exit 1; }
 
@@ -2290,6 +2344,12 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: alpine
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
@@ -2324,7 +2384,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -2438,6 +2498,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.deb" ] || mv "$found" "pkg/supervizio-amd64.deb"
           ls -l "pkg/supervizio-amd64.deb"
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: pkg/supervizio-amd64.deb
+          ASSET: supervizio-amd64.deb
+          SHA256: 089b50d9b4681deb00e5bbfba2e2a634d7d4ad3118e85c513af39468379dcc8f
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       # Debian's own pacman (pacman-package-manager) is installed beside apt
       # before anything else. On a Debian the agent must not stop at
       # os-release and apt: a second package manager present is a case to
@@ -2465,6 +2536,9 @@ jobs:
             # manager the machine runs. install.sh detects that manager by
             # `command -v`, never by /etc/os-release.
             export SUPERVIZIO_LOCAL_PKG="$WS/pkg/supervizio-amd64.deb"
+
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
 
             echo "=== Install ==="
             sh "$WS/setup/install.sh" || { echo "::error::install.sh failed"; exit 1; }
@@ -2511,6 +2585,12 @@ jobs:
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
 
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: debian
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
+
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
         continue-on-error: true
@@ -2544,7 +2624,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -2664,6 +2744,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.rpm" ] || mv "$found" "pkg/supervizio-amd64.rpm"
           ls -l "pkg/supervizio-amd64.rpm"
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: agent
+          CANDIDATE: pkg/supervizio-amd64.rpm
+          ASSET: supervizio-amd64.rpm
+          SHA256: ae11ae2bea28f133c2796007898f131c6df9c19caac0cac17da0bd9d7fd5f320
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       # Rocky rebuilds its GenericCloud image under a new build-numbered name and
       # moves the old one out of pub/ at the next point release. Resolve the
       # build pub/ lists now, and verify it against the CHECKSUM Rocky signs.
@@ -2696,7 +2787,7 @@ jobs:
           image-signing-key: .github/keys/rocky-linux-10-release-key.asc
           image-signing-fingerprint: FC226859C0860BF0DDB95B085B106C736FEDFC85
           memory: "2048"
-          timeout: "1500"
+          timeout: "2300"
           # Same PSI story as openSUSE: compiled in, off by default, boot-time
           # only. qemu-vm applies it with grubby and reboots into it.
           kernel-args: psi=1
@@ -2707,8 +2798,11 @@ jobs:
             agent/setup/uninstall.sh:/root/uninstall.sh
             agent/e2e/validate-probe.sh:/root/validate-probe.sh
             agent/e2e/scenario-battery.sh:/root/scenario-battery.sh
+            .upgrade-leg/stage:/root/upgrade-leg
             ${{ inputs.mode != 'release' && '.github/probe-evidence/record.sh:/root/probe-record.sh' || '' }}
-          copy-back: ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+          copy-back: |
+            ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+            ${{ inputs.mode != 'release' && '/root/upgrade-leg/result:.upgrade-leg/stage/result' || '' }}
           run: |
             echo "=== Platform ==="; uname -a; head -2 /etc/os-release
             echo "PID1=$(cat /proc/1/comm)"
@@ -2722,6 +2816,9 @@ jobs:
             # manager the machine runs. install.sh detects that manager by
             # `command -v`, never by /etc/os-release.
             export SUPERVIZIO_LOCAL_PKG="$PKG"
+
+            echo "=== Upgrade the published version ==="
+            sh /root/upgrade-leg/in-machine.sh || exit 1
 
             echo "=== Install ==="
             sh /root/install.sh || { echo "::error::install.sh failed"; exit 1; }
@@ -2751,6 +2848,10 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh /root/uninstall.sh
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
@@ -2795,7 +2896,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -2911,6 +3012,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.rpm" ] || mv "$found" "pkg/supervizio-amd64.rpm"
           ls -l "pkg/supervizio-amd64.rpm"
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: agent
+          CANDIDATE: pkg/supervizio-amd64.rpm
+          ASSET: supervizio-amd64.rpm
+          SHA256: ae11ae2bea28f133c2796007898f131c6df9c19caac0cac17da0bd9d7fd5f320
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       # openSUSE rebuilds this image IN PLACE and keeps only the newest build:
       # the sha256 pinned here went stale on 2026-09-24 and turned this leg red
       # on every agent PR, the agent not involved; a pinned build number would
@@ -2937,7 +3049,7 @@ jobs:
           image-signing-key: .github/keys/opensuse-project-signing-key.asc
           image-signing-fingerprint: AD485664E901B867051AB15F35A2F86E29B700A4
           memory: "2048"
-          timeout: "1500"
+          timeout: "2300"
           # openSUSE's kernel compiles PSI in but leaves it off, so the pressure
           # collectors read null and validate-probe.sh fails three required
           # numerics. Arch does not need this -- it ships PSI enabled, which is
@@ -2951,8 +3063,11 @@ jobs:
             agent/setup/uninstall.sh:/root/uninstall.sh
             agent/e2e/validate-probe.sh:/root/validate-probe.sh
             agent/e2e/scenario-battery.sh:/root/scenario-battery.sh
+            .upgrade-leg/stage:/root/upgrade-leg
             ${{ inputs.mode != 'release' && '.github/probe-evidence/record.sh:/root/probe-record.sh' || '' }}
-          copy-back: ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+          copy-back: |
+            ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+            ${{ inputs.mode != 'release' && '/root/upgrade-leg/result:.upgrade-leg/stage/result' || '' }}
           run: |
             echo "=== Platform ==="; uname -srm; head -2 /etc/os-release
             echo "PID1=$(cat /proc/1/comm)"
@@ -2967,6 +3082,9 @@ jobs:
             command -v jq >/dev/null || { echo "::error::jq still absent"; exit 1; }
 
             command -v zypper >/dev/null || { echo "::error::zypper absent — this is not an openSUSE guest"; exit 1; }
+
+            echo "=== Upgrade the published version ==="
+            sh /root/upgrade-leg/in-machine.sh || exit 1
 
             echo "=== Install ==="
             export SUPERVIZIO_LOCAL_PKG="$PKG"
@@ -2996,6 +3114,10 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh /root/uninstall.sh
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
@@ -3047,7 +3169,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -3163,6 +3285,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.pkg.tar.zst" ] || mv "$found" "pkg/supervizio-amd64.pkg.tar.zst"
           ls -l "pkg/supervizio-amd64.pkg.tar.zst"
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: agent
+          CANDIDATE: pkg/supervizio-amd64.pkg.tar.zst
+          ASSET: supervizio-amd64.pkg.tar.zst
+          SHA256: 2fe3941f838e2eb2bf50fe2480177d203f1a4c608a7786371b03d9318e63ec09
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       - name: Resolve the current Arch Linux image
         id: image
         run: |
@@ -3184,7 +3317,7 @@ jobs:
           image-signing-key: .github/keys/arch-boxes-signing-key.asc
           image-signing-fingerprint: 1B9A16984A4E8CB448712D2AE0B78BF4326C6F8F
           memory: "2048"
-          timeout: "1500"
+          timeout: "2300"
           envs: PKG
           files: |
             pkg/supervizio-amd64.pkg.tar.zst:/root/supervizio-amd64.pkg.tar.zst
@@ -3192,8 +3325,11 @@ jobs:
             agent/setup/uninstall.sh:/root/uninstall.sh
             agent/e2e/validate-probe.sh:/root/validate-probe.sh
             agent/e2e/scenario-battery.sh:/root/scenario-battery.sh
+            .upgrade-leg/stage:/root/upgrade-leg
             ${{ inputs.mode != 'release' && '.github/probe-evidence/record.sh:/root/probe-record.sh' || '' }}
-          copy-back: ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+          copy-back: |
+            ${{ inputs.mode != 'release' && '/root/probe-evidence:.probe-evidence/out' || '' }}
+            ${{ inputs.mode != 'release' && '/root/upgrade-leg/result:.upgrade-leg/stage/result' || '' }}
           run: |
             echo "=== Platform ==="; uname -srm; head -2 /etc/os-release
             echo "PID1=$(cat /proc/1/comm)"
@@ -3209,6 +3345,9 @@ jobs:
 
             command -v pacman >/dev/null || { echo "::error::pacman absent — this is not an Arch-family guest"; exit 1; }
             echo "pacman db entries before: $(ls -1 /var/lib/pacman/local 2>/dev/null | wc -l)"
+
+            echo "=== Upgrade the published version ==="
+            sh /root/upgrade-leg/in-machine.sh || exit 1
 
             echo "=== Install ==="
             export SUPERVIZIO_LOCAL_PKG="$PKG"
@@ -3247,6 +3386,10 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh /root/uninstall.sh
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Upload the probe evidence
         if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
@@ -3790,7 +3933,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.linux != 'false') }}
     env:
       # Pinned by digest: this container gets a root shell and installs our
@@ -3902,6 +4045,17 @@ jobs:
           [ "$found" = "pkg/supervizio-amd64.xbps" ] || mv "$found" "pkg/supervizio-amd64.xbps"
           ls -l pkg/supervizio-amd64.xbps
 
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          CANDIDATE: pkg/supervizio-amd64.xbps
+          ASSET: supervizio-amd64.xbps
+          SHA256: 9cec24f21543d843dc76bd0a3cef4b65430aa51d5fca93a3ba525a111aae33d0
+        run: .upgrade-leg/.github/upgrade-leg/prepare.sh
+
       - name: Boot Void with runit as PID 1
         run: |
           set -euo pipefail
@@ -3928,6 +4082,12 @@ jobs:
           docker exec svz sh -c 'ps -o args= -C runsvdir' | grep -q '/run/runit/runsvdir/current' || {
             echo "::error::stage 2 did not start runsvdir on /run/runit/runsvdir/current"; docker logs svz 2>&1 || true; exit 1; }
           docker exec svz sh -c 'head -3 /etc/os-release; xbps-query -p pkgver xbps'
+
+      - name: Upgrade the published version in the container
+        run: |
+          set -euo pipefail
+          docker cp -q .upgrade-leg/stage svz:/opt/upgrade-leg
+          docker exec svz sh /opt/upgrade-leg/in-machine.sh
 
       - name: Install through the package, validate, uninstall
         run: |
@@ -3979,6 +4139,12 @@ jobs:
           fi
           docker exec svz sh -c 'test ! -e /etc/sv/supervizio && test ! -e /run/runit/runsvdir/current/supervizio' || {
             echo "::error::the runit graft outlived the package"; exit 1; }
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          CONTAINER: svz
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       - name: Collect the container console on failure
         if: failure()
