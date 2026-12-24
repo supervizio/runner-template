@@ -20,7 +20,7 @@ it is the kit's `e2e/upgrade-cycle.sh`, and this directory only runs it.
 | FAILED | exit 1 with a `[FAIL]` line | red |
 | NOT TESTED: | exit 77; the package refused, missing or different; a kit without the script | red |
 | THE STEP BROKE | anything else: exit 2, the time limit, no result, exit 0 or 1 without its line | red |
-| NOT TESTED, | the agent run has no package of the candidate for this leg (FreeBSD, NetBSD) | green, a warning |
+| NOT TESTED, | the agent run has no package of the candidate for this leg (FreeBSD, NetBSD); a download of it that breaks fails the leg before | green, a warning |
 | (one line, no annotation) | release mode, which has no credential; a machine the published version has no package for | green |
 
 `UPGRADE_ENFORCED`, at the top of `e2e.yml`, is the one switch. It is `'true'`;

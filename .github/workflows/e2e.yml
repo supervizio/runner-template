@@ -6282,9 +6282,9 @@ jobs:
       # rest of the leg installs the binary. A pattern, not a name: a run of
       # agent without the package downloads nothing and fails nothing, and the
       # upgrade then says NOT TESTED.
+      # A download that breaks fails the leg, like the binary's above.
       - name: Download the FreeBSD amd64 package from the agent run
         if: inputs.mode != 'release'
-        continue-on-error: true
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
           pattern: supervizio-freebsd-pkg
@@ -6717,9 +6717,9 @@ jobs:
       # rest of the leg installs the binary. A pattern, not a name: a run of
       # agent without the package downloads nothing and fails nothing, and the
       # upgrade then says NOT TESTED.
+      # A download that breaks fails the leg, like the binary's above.
       - name: Download the NetBSD amd64 package from the agent run
         if: inputs.mode != 'release'
-        continue-on-error: true
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
           pattern: supervizio-netbsd-pkg
