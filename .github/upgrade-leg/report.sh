@@ -7,7 +7,8 @@
 # UPGRADE_FROM      the published version
 # UPGRADE_ENFORCED  `false`: a verdict other than "passed" is a warning.
 #                   Anything else: it fails the leg. A run without the
-#                   candidate's package warns whatever this says.
+#                   candidate's package warns whatever this says, and a leg
+#                   with nothing to upgrade says so in one line.
 #
 # Only one thing is a success: exit code 0 AND the script's own last line. What
 # was not tested, and a step that broke, have words of their own.

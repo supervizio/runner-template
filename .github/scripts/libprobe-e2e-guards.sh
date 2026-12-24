@@ -12,6 +12,8 @@
 #   libprobe-e2e-guards.sh percent-note  <state>            before the tests
 #   libprobe-e2e-guards.sh percent-check <state> <report>   after the report
 #   libprobe-e2e-guards.sh root-tools    <bundle>
+#   libprobe-e2e-guards.sh tcpip-counters                   no check: it prints
+#       which TCP/IP diagnostics counters this Windows has, and never fails
 #
 # A check says one of three things, and only the last one fails:
 #   SHOWN      the program had the occasion and did nothing wrong
@@ -204,10 +206,21 @@ root_tools() {
   passed
 }
 
+# --- Windows: the counters a report may find absent ---------------------------
+
+tcpip_counters() {
+  local object
+  for object in "TCPIP Performance Diagnostics" "TCPIP Performance Diagnostics (Per-CPU)"; do
+    echo "counters of '$object':"
+    timeout -k 5 60 typeperf -q "$object" 2>&1 </dev/null | tr -d '\r' | head -n 200 || true
+  done
+}
+
 case "${1:-}" in
+  tcpip-counters) tcpip_counters ;;
   percent-note) percent_names >"${2:?state}" || true ;; # find minds a directory that is not there
   percent-check) percent_check "${2:?state}" "${3:?report}" ;;
   percent-control) percent_control "${2:-bare}" ;;
   root-tools) root_tools "${2:?bundle}" ;;
-  *) die "usage: $0 percent-note <state> | percent-check <state> <report> | percent-control [bare|all] | root-tools <bundle>" ;;
+  *) die "usage: $0 percent-note <state> | percent-check <state> <report> | percent-control [bare|all] | root-tools <bundle> | tcpip-counters" ;;
 esac

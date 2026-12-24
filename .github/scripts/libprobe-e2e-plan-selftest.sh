@@ -46,6 +46,27 @@ stand_in leaves <<'EOF'
 sleep 300 & echo $! >>"$pids"
 echo "left a child"
 EOF
+# A program that hangs in its second thread, where the process list is all there
+# is to show it. Compiled there: no program of the base system is sure to have two.
+threads=""
+case "$(uname -s)" in OpenBSD|NetBSD) threads=yes ;; esac
+if [ -n "$threads" ]; then
+  cat >"$work/threads.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include <unistd.h>
+static void *hang(void *arg) { for (;;) sleep(300); return arg; }
+int main(void) {
+  pthread_t second;
+  FILE *pids = fopen("../pids", "a"), *mine = fopen("../threads.pid", "w");
+  if (!pids || !mine || pthread_create(&second, NULL, hang, NULL)) return 1;
+  fprintf(pids, "%ld\n", (long)getpid()); fclose(pids);
+  fprintf(mine, "%ld\n", (long)getpid()); fclose(mine);
+  return pthread_join(second, NULL);
+}
+EOF
+  cc -pthread -o "$b/bin/threads" "$work/threads.c" || { echo "::error::no program of two threads could be made"; exit 1; }
+fi
 if [ -n "$windows" ]; then
   # A native program under the stage: Git Bash's signals do not reach its children.
   stand_in native <<'EOF'
@@ -79,11 +100,13 @@ gone() {
   echo "run hangs bin/hangs"
   echo "run stubborn bin/stubborn"
   [ -z "$windows" ] || echo "run native bin/native"
+  [ -z "$threads" ] || echo "run threads bin/threads"
   echo "run leaves bin/leaves"
   echo "run fails bin/fails"
   echo "run last bin/ok"
 } >"$b/plan.txt"
 expected=" hangs stubborn"; [ -z "$windows" ] || expected="$expected native"
+[ -z "$threads" ] || expected="$expected threads"
 expected="$expected fails"
 start=$(date +%s)
 # Through a pipe: a process left holding the output would hold this cat too,
@@ -111,6 +134,11 @@ case "$(uname -s)" in
   MINGW*|MSYS*) has "where it is: Windows" '^threads of process [0-9]+'; has "the thread states" 'WaitReason' ;;
   *) has "where it is: the process list" 'WCHAN' ;;
 esac
+if [ -n "$threads" ]; then
+  # Its lines give each thread's number, after the process's.
+  n=$(awk -v pid="$(cat "$work/threads.pid")" '$1 == pid && $2 > 0 && !seen[$2]++ { n++ } END { print n + 0 }' "$work/log")
+  if [ "$n" -ge 2 ]; then say ok "where it is: each thread of a program ($n)"; else say BAD "the process list shows $n thread(s) of a program of two"; fi
+fi
 if [ "$took" -lt 280 ]; then say ok "nothing waited for a process left behind ($took s)"; else say BAD "took $took s"; fi
 if grep -q '^note: leaves left processes behind' "$work/log"; then
   gone "every process of every stage is stopped"

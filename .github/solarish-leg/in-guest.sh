@@ -64,8 +64,20 @@ gone() {
 }
 
 # The supervizio SMF started: the one whose command line is the manifest's.
-# A zombie has no arguments, so an exited supervizio never matches.
-main_pid() { pgrep -f "^$BIN --config /etc/supervizio/config.yaml" | head -1; }
+# A zombie has no arguments, so an exited supervizio never matches. A child it
+# has forked and that has not called execve yet has the same command line, and
+# may be listed first: it is left out by its parent, which is in the list too.
+# So is a pid without a parent any more: its process has ended.
+main_pid() {
+  named=" $(pgrep -f "^$BIN --config /etc/supervizio/config.yaml" | tr '\n' ' ')"
+  for p in $named; do
+    parent="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+    [ -n "$parent" ] || continue
+    case "$named" in *" $parent "*) continue ;; esac
+    echo "$p"
+    return 0
+  done
+}
 
 # running: online, with a live supervizio that is still the same process 5 s
 # later. online alone is svc.startd's view the moment the start method ran: a
