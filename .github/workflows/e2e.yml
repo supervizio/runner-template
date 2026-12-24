@@ -6184,7 +6184,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.freebsd != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -6278,12 +6278,34 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
-      - name: Upgrade from the published version
+      # The candidate's package, for the upgrade below and for nothing else: the
+      # rest of the leg installs the binary. A pattern, not a name: a run of
+      # agent without the package downloads nothing and fails nothing, and the
+      # upgrade then says NOT TESTED.
+      - name: Download the FreeBSD amd64 package from the agent run
+        if: inputs.mode != 'release'
+        continue-on-error: true
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          pattern: supervizio-freebsd-pkg
+          merge-multiple: true
+          path: upgrade-pkg
+          repository: ${{ needs.resolve.outputs.source_repo }}
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          github-token: ${{ steps.app.outputs.token }}
+
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
         env:
-          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'NOT TESTED, this run has the FreeBSD binary of the candidate, not its package' }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          NO_CANDIDATE: this run has the FreeBSD binary of the candidate, not its package
+          ASSET: supervizio-freebsd-amd64.pkg
+          SHA256: 686ba9c69aa139e0cc8faf51aad19d9cfa72a5f1db4984c96c73e12db56a08c1
         run: |
-          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
-          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+          CANDIDATE="$(find upgrade-pkg -type f -name '*.pkg' 2>/dev/null | head -1)" \
+            .upgrade-leg/.github/upgrade-leg/prepare.sh
 
       - name: Verify the binary arrived
         run: |
@@ -6321,6 +6343,11 @@ jobs:
             set -e
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
+
+            # Before anything here installs the agent, and before the variable
+            # below, which install.sh would read.
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
             export SUPERVIZIO_LOCAL_BIN="$WS/bin/supervizio"
             chmod +x "$SUPERVIZIO_LOCAL_BIN"
 
@@ -6352,6 +6379,12 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: freebsd
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       # agent's validate-probe.sh needs jq, and a release past its support window
       # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.
@@ -6586,7 +6619,7 @@ jobs:
     needs: [resolve]
     runs-on: ubuntu-26.04
     environment: ${{ inputs.mode != 'release' && 'private-source' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     if: ${{ github.event.inputs.arm_only != 'true' && (inputs.mode == 'release' || needs.resolve.outputs.netbsd != 'false') }}
     steps:
       # A kodflow-ci App token for supervizio/agent alone, minted here because
@@ -6680,12 +6713,34 @@ jobs:
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ steps.app.outputs.token }}
 
-      - name: Upgrade from the published version
+      # The candidate's package, for the upgrade below and for nothing else: the
+      # rest of the leg installs the binary. A pattern, not a name: a run of
+      # agent without the package downloads nothing and fails nothing, and the
+      # upgrade then says NOT TESTED.
+      - name: Download the NetBSD amd64 package from the agent run
+        if: inputs.mode != 'release'
+        continue-on-error: true
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          pattern: supervizio-netbsd-pkg
+          merge-multiple: true
+          path: upgrade-pkg
+          repository: ${{ needs.resolve.outputs.source_repo }}
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          github-token: ${{ steps.app.outputs.token }}
+
+      - *upgrade-scripts
+      - name: Take the published package to upgrade from
         env:
-          WHY: ${{ inputs.mode == 'release' && 'does not apply to a release candidate' || 'NOT TESTED, this run has the NetBSD binary of the candidate, not its package' }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          KIT: .
+          NO_CANDIDATE: this run has the NetBSD binary of the candidate, not its package
+          ASSET: supervizio-netbsd-amd64.tgz
+          SHA256: 15a8f2531ad646cc85f13e6a2c61a243442bc5fb55978fd993587dbbf03e3745
         run: |
-          echo "Upgrade from $UPGRADE_FROM: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
-          case "$WHY" in "NOT TESTED"*) echo "::warning title=Upgrade from $UPGRADE_FROM::$WHY" ;; esac
+          CANDIDATE="$(find upgrade-pkg -type f -name '*.tgz' 2>/dev/null | head -1)" \
+            .upgrade-leg/.github/upgrade-leg/prepare.sh
 
       - name: Verify the binary arrived
         run: |
@@ -6719,6 +6774,11 @@ jobs:
             set -e
             WS="$(pwd)"
             echo "=== Platform ==="; uname -a
+
+            # Before anything here installs the agent, and before the variable
+            # below, which install.sh would read.
+            echo "=== Upgrade the published version ==="
+            sh "$WS/.upgrade-leg/stage/in-machine.sh" || exit 1
             export SUPERVIZIO_LOCAL_BIN="$WS/bin/supervizio"
             chmod +x "$SUPERVIZIO_LOCAL_BIN"
 
@@ -6750,6 +6810,12 @@ jobs:
             SUPERVIZIO_NON_INTERACTIVE=true; export SUPERVIZIO_NON_INTERACTIVE
             sh "$WS/setup/uninstall.sh"
             [ -x /usr/local/bin/supervizio ] && echo "::warning::binary still present after uninstall" || true
+
+      - name: Upgrade from the published version
+        if: ${{ !cancelled() }}
+        env:
+          GUEST: netbsd
+        run: .upgrade-leg/.github/upgrade-leg/report.sh
 
       # agent's validate-probe.sh needs jq, and a release past its support window
       # has no mirror to install it from: .bsd-leg/.github/bsd-leg/CLAUDE.md.

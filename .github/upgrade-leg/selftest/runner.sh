@@ -82,6 +82,9 @@ if grep -Eq '[0-9a-f]{64}' "$tmp/out" "$tmp/verdict" "$tmp/summary"; then echo "
 verdict "no hash in the workflow" warning "THE STEP BROKE: no SHA-256" 0 SHA256=
 verdict "no candidate" warning "THE STEP BROKE: the candidate's package" 0 CANDIDATE=/nonexistent
 verdict "a kit from before the script" warning "NOT TESTED: this kit has no" 0 KIT=/nonexistent
+verdict "a run without the package" warning "NOT TESTED, stand-in has the binary only" 0 CANDIDATE= "NO_CANDIDATE=stand-in has the binary only" ENFORCED=true
+[ ! -s "$FAKE_CALLS" ] || { echo "::error::a run without the package asks for the published one"; exit 1; }
+verdict "a package where it may be absent" notice "passed" 0 "CANDIDATE_SAYS=$conclusion" "NO_CANDIDATE=stand-in has the binary only"
 verdict "release mode" none "does not apply to a release candidate" 0 MODE=release GH_TOKEN= CANDIDATE= KIT=/nonexistent ENFORCED=true
 [ ! -s "$FAKE_CALLS" ] || { echo "::error::release mode asks for the published package"; exit 1; }
 verdict "no package for this machine" none "0.0.1 has no package for it" 0 "NOT_APPLICABLE=0.0.1 has no package for it" GH_TOKEN= SHA256= ENFORCED=true
