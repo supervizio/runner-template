@@ -1,0 +1,76 @@
+# Runs the self-tests of what external-e2e.yml asks the system itself:
+# libprobe-storage-volumes.sh on a hosted Linux machine, and
+# libprobe-windows-facts.ps1 on the two hosted Windows ones.
+#
+# external-e2e.yml's own legs cannot run from a branch (their environment is
+# main-only), so this is what shows, before a merge, that the volumes can be made
+# on a hosted kernel, that they are what the script says, that nothing of them is
+# left, and that the figures of Windows are its own. No product file is here: a
+# stand-in takes the place of the program that compares.
+#
+# The runners are external-e2e.yml's. Move them together.
+name: System truth self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/libprobe-system-truth-selftest.yml'
+      - '.github/scripts/libprobe-system-truth.sh'
+      - '.github/scripts/libprobe-storage-volumes.sh'
+      - '.github/scripts/libprobe-storage-volumes-selftest.sh'
+      - '.github/scripts/libprobe-windows-facts.ps1'
+      - '.github/scripts/libprobe-windows-facts-selftest.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libprobe-system-truth-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  volumes:
+    name: Volumes, on ubuntu-26.04
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: shellcheck
+        run: shellcheck .github/scripts/libprobe-system-truth.sh .github/scripts/libprobe-storage-volumes*.sh .github/scripts/libprobe-windows-facts-selftest.sh
+      - name: A bundle without the program, as external-e2e.yml meets it
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bundle/bin"
+          bash .github/scripts/libprobe-system-truth.sh "$RUNNER_TEMP/bundle" | tee "$RUNNER_TEMP/said"
+          grep -q '^NOT COMPARED: ' "$RUNNER_TEMP/said"
+      - name: Every case
+        run: sudo -n env "RUNNER_TEMP=$RUNNER_TEMP" bash .github/scripts/libprobe-storage-volumes-selftest.sh --on-a-disposable-machine
+      - name: As external-e2e.yml calls it
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016 # the dollars are the stand-in's
+          printf '#!/bin/sh\n[ "$1" != read ] || echo "{}" >"$3"\necho "$1 $2"\n' >"$RUNNER_TEMP/bundle/bin/system_truth"
+          chmod +x "$RUNNER_TEMP/bundle/bin/system_truth"
+          bash .github/scripts/libprobe-system-truth.sh "$RUNNER_TEMP/bundle" | tee "$RUNNER_TEMP/said"
+          grep -Eq '^PASSED system-storage \(exit 0, [0-9]+ s\)$' "$RUNNER_TEMP/said"
+
+  figures:
+    name: Figures, on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Every case
+        shell: bash
+        run: bash .github/scripts/libprobe-windows-facts-selftest.sh
