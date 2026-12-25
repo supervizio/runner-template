@@ -131,6 +131,8 @@ for file in rebuilding.before rebuilding.after; do
 done
 fact settled.after "settled: the RAID 1 is whole" "\"raid1\" as \$p | $array
   | .sync_action == \"idle\" and .active_devices == 2 and .rebuild_percent == null and (.state | test(\"degraded\") | not)" .arrays
+fact settled.after "settled: the RAID 5 lacks its member still, and nothing runs" "\"raid5\" as \$p | $array
+  | .active_devices == 2 and .mdstat_percent == null and .sync_speed_kib == null" .arrays
 fact settled.after "settled: the encrypted disk is closed, and still encrypted" '
   (.encryption[0] | .active | not) and ([.block[] | select(.fstype == "crypto_LUKS")] | length) == 1' .block
 fact settled.after "settled: the pool is whole" '.pools[0].health == "ONLINE"' .pools

@@ -396,7 +396,9 @@ array() { # <part> <node>
       --arg speed "$(cat "$md/sync_speed")" --arg mismatch "$(cat "$md/mismatch_cnt")" \
       --arg mdstat "$(grep -A 3 "^$kernel : " /proc/mdstat | sed -n 's/.* = *\([0-9.]*\)%.*/\1/p')" '
       def number: capture("^(?<n>[0-9.]+)").n | tonumber;
-      def maybe: if . == "" then null else (try number catch null) end;
+      # `none` is no number, and a capture without a match is no answer at all: an
+      # idle array would leave the list without a word.
+      def maybe: first(number?, null);
       { part: $part, name: $name, level: $level, state: $state,
         size_bytes: ($size | maybe | if . then . * 1024 else null end),
         raid_devices: ($raid | maybe), active_devices: ($active | maybe),
@@ -466,16 +468,16 @@ block_facts() {
 }
 
 facts() { # <stage> <file>
-  local arrays="" lvm=null crypt=null pool=null block now
+  local arrays="" raid5="" lvm=null crypt=null pool=null block now
   now=$(date +%s.%N)
-  if made raid1; then arrays=$(array raid1 "$MD1") || return 1; fi
-  if made raid5; then arrays="$arrays $(array raid5 "$MD5")" || return 1; fi
+  if made raid1; then arrays=$(array raid1 "$MD1") && [ -n "$arrays" ] || return 1; fi
+  if made raid5; then raid5=$(array raid5 "$MD5") && [ -n "$raid5" ] || return 1; fi
   if made lvm-linear; then lvm=$(lvm_facts) || return 1; fi
   if made luks; then crypt=$(crypt_facts) || return 1; fi
   if made zfs; then pool=$(pool_facts) || return 1; fi
   block=$(block_facts) || return 1
   jq -n --arg stage "$1" --argjson now "$now" --argjson not_made "$not_made" \
-    --argjson arrays "$(jq -cs . <<<"$arrays")" --argjson lvm "$lvm" --argjson crypt "$crypt" \
+    --argjson arrays "$(jq -cs . <<<"$arrays $raid5")" --argjson lvm "$lvm" --argjson crypt "$crypt" \
     --argjson pool "$pool" --argjson block "${block:-[]}" '
     { facts: "storage", version: 1, stage: $stage, read_at: $now, not_made: $not_made,
       arrays: $arrays, lvm: $lvm, encryption: (if $crypt then [$crypt] else [] end),
