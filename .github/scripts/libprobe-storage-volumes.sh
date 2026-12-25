@@ -44,20 +44,46 @@ readonly REBUILD_SPEED=1000
 refuse() { echo "::error::refused, nothing touched: $*" >&2; exit 2; }
 say() { echo "storage: $*"; }
 
-# A tool that hangs must not take the whole step with it.
-run() { timeout -k 5 60 "$@" </dev/null; }
+# Each part of the work has its seconds, so that the whole has a bound, which the
+# caller can put above it: 660 s, and 2 s more for each of 14 tools that ignore
+# being stopped.
+#   check, twice    20 + 20
+#   install             180
+#   make                 80
+#   stage, twice  2 x (20 facts + 60 read + 20 facts + 10 compare) = 220
+#   settle               60
+#   remove               80
+readonly CHECK_S=20 INSTALL_S=180 MAKE_S=80 FACTS_S=20 READ_S=60 COMPARE_S=10 SETTLE_S=60 REMOVE_S=80
+until=0
+phase() { until=$((SECONDS + $1)); }
+in_time() { [ "$SECONDS" -lt "$until" ]; }
+
+# A tool that hangs gets what is left to its phase, and never over a minute.
+# 124 when there is nothing left, as when it was cut.
+run() {
+  local left=$((until - SECONDS))
+  [ "$left" -gt 0 ] || return 124
+  timeout -k 2 "$((left < 60 ? left : 60))" "$@" </dev/null
+}
+# True when the tool answered that there is no such thing. One that was cut
+# answered nothing.
+absent() {
+  run "$@" >/dev/null 2>&1
+  case $? in 0 | 124 | 137) return 1 ;; esac
+}
 
 # Eight seconds of trying: udev opens a device just when it changes.
 insist() {
   local try
   for try in 1 2 3 4 5 6 7 8; do
     run "$@" >"$work/said" 2>&1 && return 0
+    in_time || return 1
     [ "$try" = 8 ] || sleep 1
   done
   return 1
 }
 
-settle() { run udevadm settle --timeout=20 >/dev/null 2>&1; }
+settle() { run udevadm settle --timeout=10 >/dev/null 2>&1; }
 
 # --- What was not made ---------------------------------------------------------
 
@@ -79,7 +105,7 @@ try() {
   local part=$1; shift
   made "$part" || return 1
   run "$@" >"$work/said" 2>&1 && return 0
-  not_made "$part" "$1 failed: $(said)"
+  if in_time; then not_made "$part" "$1 failed: $(said)"; else not_made "$part" "no time left for $1"; fi
   return 1
 }
 
@@ -93,6 +119,7 @@ clean() {
   local i left=""
   [ -z "$cleaned" ] || return 0
   cleaned=yes
+  phase "$REMOVE_S"
   trap '' HUP INT TERM
   for ((i = ${#undo[@]} - 1; i >= 0; i--)); do
     # shellcheck disable=SC2086 # a function and its words, all written here
@@ -151,6 +178,7 @@ drop_loop() {
   local s
   for s in 1 2 3 4 5 6 7 8; do
     [ -n "$(backing "$1")" ] || return 0
+    in_time || return 1
     [ "$s" = 8 ] || sleep 1
   done
   return 1
@@ -185,6 +213,7 @@ drop_array() { # <members, comma-separated>
       done
       [ -n "$held" ] || return 0
     fi
+    in_time || return 1
     [ "$s" = 6 ] || sleep 1
   done
   return 1
@@ -230,15 +259,15 @@ make_raid5() {
 }
 
 settle_raid1() {
-  local md s
+  local md
   made raid1 || return 0
   md=/sys/block/$(kernel_name "$MD1")/md
   echo system >"$md/sync_speed_max"
-  for ((s = 0; s < 60; s++)); do
+  while in_time; do
     [ "$(cat "$md/sync_action")" != idle ] || [ "$(cat "$md/degraded")" != 0 ] || return 0
     sleep 1
   done
-  not_made raid1 "still not whole after 60 s"
+  not_made raid1 "still not whole after $SETTLE_S s"
 }
 
 # --- LVM -----------------------------------------------------------------------
@@ -247,12 +276,13 @@ lvm_devices=/etc/lvm/devices/system.devices
 drop_vg() {
   local s
   for s in 1 2 3 4 5; do
-    run vgs --noheadings -o vg_name "$VG" >/dev/null 2>&1 || break
+    ! absent vgs --noheadings -o vg_name "$VG" || return 0
+    in_time || return 1
     run vgremove -f -f -y "$VG" >/dev/null 2>&1
     settle
     [ "$s" = 5 ] || sleep 1
   done
-  ! run vgs --noheadings -o vg_name "$VG" >/dev/null 2>&1
+  absent vgs --noheadings -o vg_name "$VG"
 }
 drop_pv() { # <devices, comma-separated>
   local devices=()
@@ -319,7 +349,7 @@ make_luks() {
 
 # On files and not on loop devices, which it would partition.
 drop_pool() {
-  run zpool list -H -o name "$POOL" >/dev/null 2>&1 || return 0
+  ! absent zpool list -H -o name "$POOL" || return 0
   insist zpool destroy -f "$POOL"
 }
 make_zfs() {
@@ -332,14 +362,13 @@ make_zfs() {
   try zfs zpool offline "$POOL" "$work/zfs2"
 }
 settle_zfs() {
-  local s
   made zfs || return 0
   try zfs zpool online "$POOL" "$work/zfs2" || return 0
-  for ((s = 0; s < 60; s++)); do
+  while in_time; do
     [ "$(run zpool list -H -o health "$POOL" 2>/dev/null)" != ONLINE ] || return 0
     sleep 1
   done
-  not_made zfs "still not whole after 60 s"
+  not_made zfs "still not whole after $SETTLE_S s"
 }
 
 # --- What the system says ------------------------------------------------------
@@ -478,10 +507,17 @@ needs() {
   esac
 }
 
-# Installs what is missing, in one go, then says which part is left without.
+# Installs what is missing, within INSTALL_S for everything: a slow mirror costs
+# some parts, never the caller's time. `late` keeps the packages it had no time for.
+late=" "
+apt() { # <words of apt-get...>
+  local left=$((until - SECONDS))
+  [ "$left" -gt 0 ] || return 124
+  timeout -k 2 "$left" apt-get "$@" >"$work/apt" 2>&1 </dev/null
+}
 install() {
-  local part word kind packages=() modules="" log=$work/apt
-  command -v jq >/dev/null || packages+=(jq)
+  local part word kind packages=() modules=""
+  phase "$INSTALL_S"
   for part in $PARTS; do
     kind=program
     for word in $(needs "$part"); do
@@ -489,7 +525,7 @@ install() {
       if [ "$kind" = program ]; then
         command -v "$word" >/dev/null || packages+=("$(package_of "$word")")
       else
-        modprobe -q "$word" 2>/dev/null || modules="$modules $word"
+        run modprobe -q "$word" 2>/dev/null || modules="$modules $word"
       fi
     done
   done
@@ -498,26 +534,40 @@ install() {
     say "the kernel $(uname -r) has not loaded:$modules"
     packages+=("linux-modules-extra-$(uname -r)")
   fi
+  mapfile -t packages < <([ "${#packages[@]}" = 0 ] || printf '%s\n' "${packages[@]}" | sort -u)
+  # First: nothing is said without it.
+  command -v jq >/dev/null || packages=(jq "${packages[@]}")
   [ "${#packages[@]}" -gt 0 ] || return 0
   command -v apt-get >/dev/null || return 0
   export DEBIAN_FRONTEND=noninteractive
-  mapfile -t packages < <(printf '%s\n' "${packages[@]}" | sort -u)
   say "installs: ${packages[*]}"
-  timeout 90 apt-get update -qq >"$log" 2>&1 </dev/null
+  apt update -qq
   for word in "${packages[@]}"; do
-    timeout 120 apt-get install -y -qq --no-install-recommends "$word" >"$log" 2>&1 </dev/null ||
-      say "no package $word: $(grep '^E: ' "$log" | head -n 1)"
+    apt install -y -qq --no-install-recommends "$word" && continue
+    if in_time; then
+      say "no package $word: $(grep -s '^E: ' "$work/apt" | head -n 1)"
+    else
+      late="$late$word "
+      say "no package $word: not installed within $INSTALL_S s"
+    fi
   done
 }
 
 check_needs() {
-  local part word kind lacks
+  local part word kind lacks from
   for part in $PARTS; do
     kind=program lacks=""
     for word in $(needs "$part"); do
       if [ "$word" = : ]; then kind=module; continue; fi
-      if [ "$kind" = program ]; then command -v "$word" >/dev/null; else modprobe -q "$word" 2>/dev/null; fi ||
-        lacks="$lacks, no $kind $word"
+      if [ "$kind" = program ]; then
+        command -v "$word" >/dev/null && continue
+        from=$(package_of "$word")
+      else
+        run modprobe -q "$word" 2>/dev/null && continue
+        from=linux-modules-extra-$(uname -r)
+      fi
+      lacks="$lacks, no $kind $word"
+      case "$late" in *" $from "*) lacks="$lacks: $from not installed within $INSTALL_S s" ;; esac
     done
     [ -z "$lacks" ] || not_made "$part" "${lacks#, } on the kernel $(uname -r)"
   done
@@ -526,7 +576,7 @@ check_needs() {
 # What is here already, one line each. The tools are asked, and the kernel too:
 # this comes before any of them is installed as well as after.
 present() {
-  local path pools
+  local path pools groups
   if [ -r /proc/mdstat ]; then awk '/^md[^ ]* :/ { print "the array " $1 }' /proc/mdstat; fi
   for path in /dev/md/"$NAME"* /dev/mapper/"$NAME"* /dev/"$VG"; do
     [ ! -e "$path" ] && [ ! -L "$path" ] || echo "$path"
@@ -538,7 +588,8 @@ present() {
     if grep -qs "/$NAME\." "$path"; then echo "a loop device of an earlier run"; fi
   done
   if command -v vgs >/dev/null; then
-    run vgs --noheadings -o vg_name 2>/dev/null | sed 's/^ */the volume group /'
+    groups=$(run vgs --noheadings -o vg_name 2>/dev/null) || echo "volume groups that vgs does not tell"
+    awk 'NF { print "the volume group " $1 }' <<<"$groups"
   fi
   if [ -d /proc/spl/kstat/zfs ]; then
     for path in /proc/spl/kstat/zfs/*/; do
@@ -562,15 +613,17 @@ rc=0
 stage() { # <stage> <directory> [<program>]
   local base=$2/$1 program=${3:-}
   say "stage $1"
+  phase "$FACTS_S"
   facts "$1" "$base.before.json" || { echo "::error::$1: the system's tools gave no answer"; rc=1; return; }
   if [ -n "$program" ]; then
-    if timeout -k 5 120 "$program" read storage "$base.library.json" </dev/null; then :; else
+    if timeout -k 2 "$READ_S" "$program" read storage "$base.library.json" </dev/null; then :; else
       echo "::error::$1: read ended with $?"; rc=1
     fi
   fi
+  phase "$FACTS_S"
   facts "$1" "$base.after.json" || { echo "::error::$1: the system's tools gave no second answer"; rc=1; return; }
   if [ -n "$program" ] && [ -s "$base.library.json" ]; then
-    if timeout -k 5 60 "$program" compare storage "$base.before.json" "$base.library.json" "$base.after.json" </dev/null
+    if timeout -k 2 "$COMPARE_S" "$program" compare storage "$base.before.json" "$base.library.json" "$base.after.json" </dev/null
     then :; else echo "::error::$1: compare ended with $?"; rc=1; fi
   fi
 }
@@ -588,6 +641,7 @@ main() {
   if [ -n "$program" ]; then
     program=$(realpath -e -- "$program") && [ -x "$program" ] || refuse "no program $3"
   fi
+  phase "$CHECK_S"
   refuse_if_present
 
   work=$(mktemp -d "$out/$NAME.XXXXXX") || refuse "no work directory in $out"
@@ -596,12 +650,14 @@ main() {
   trap leave EXIT
   trap 'exit 143' HUP INT TERM
   install
-  command -v jq >/dev/null || { echo "::error::no jq"; exit 3; }
+  command -v jq >/dev/null || { echo "NOT MADE: everything: no program jq"; exit 3; }
+  phase "$CHECK_S"
   # Installing starts services, and modules bring back what was on the disks.
   settle
   refuse_if_present
   check_needs
 
+  phase "$MAKE_S"
   make_raid5
   make_lvm
   make_luks
@@ -610,10 +666,11 @@ main() {
   make_raid1
   settle
   for part in $PARTS; do ! made "$part" || count=$((count + 1)); done
-  [ "$count" -gt 0 ] || { echo "::error::none of the volumes could be made"; exit 3; }
+  [ "$count" -gt 0 ] || { say "none of the volumes could be made"; exit 3; }
   say "made $count of $(wc -w <<<"$PARTS") parts"
 
   stage rebuilding "$out" "$program"
+  phase "$SETTLE_S"
   settle_raid1
   settle_zfs
   if made luks; then drop_crypt || not_made luks "cryptsetup closes no $CRYPT: $(said)"; fi

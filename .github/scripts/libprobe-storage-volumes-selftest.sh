@@ -73,6 +73,28 @@ bash "$script" "$out" "$program"; judge "without the word it does not start" equ
 bash "$script" --on-a-disposable-machine "$out/none"; judge "no directory, no start" equal 2 $?
 judge "and nothing was touched" equal "$before" "$(state)"
 
+# The installation has one deadline, whatever the number of packages. The script
+# without its last line, `main`, and an apt-get of ours that takes too long.
+scene late
+sed '$d' "$script" | sed 's/INSTALL_S=180/INSTALL_S=4/' >"$top/late.sh"
+mkdir "$top/stubs"
+printf '#!/bin/sh\necho "$*" >>"%s/apt-calls"\ncase "$*" in update*) exit 0 ;; esac\nexec sleep 60\n' "$top" >"$top/stubs/apt-get"
+chmod +x "$top/stubs/apt-get"
+began=$SECONDS
+# shellcheck disable=SC1091,SC2034,SC2329 # what is written above uses them
+(
+  . "$top/late.sh"
+  PATH=$top/stubs:$PATH work=$out
+  needs() { case "$1" in raid1) echo "e2evol-one :" ;; zfs) echo "e2evol-two :" ;; esac; }
+  package_of() { echo "$1-package"; }
+  install
+  phase 20
+  check_needs
+) >"$out.log" 2>&1
+judge "a slow mirror costs the time set for it, once" test $((SECONDS - began)) -lt 10
+judge "no other package is tried after it" equal 1 "$(grep -c '^install ' "$top/apt-calls")"
+judge "and each part says why it lacks" equal 2 "$(grep -Ec '^NOT MADE: (raid1|zfs): no program e2evol-(one|two): .* not installed within 4 s' "$out.log")"
+
 scene whole
 bash "$script" --on-a-disposable-machine "$out" "$program"
 judge "it ends with 0" equal 0 $?

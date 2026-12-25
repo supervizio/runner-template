@@ -33,7 +33,11 @@ jobs:
   volumes:
     name: Volumes, on ubuntu-26.04
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    # Five runs of the script get past its first check. By its own bounds: 690 s
+    # for the first, 510 s for each of the three whole ones after it, which have
+    # nothing to install, and 200 s for the one that is stopped; three more are
+    # refused within 20 s. 2480 s in all.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +51,24 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bundle/bin"
           bash .github/scripts/libprobe-system-truth.sh "$RUNNER_TEMP/bundle" | tee "$RUNNER_TEMP/said"
           grep -q '^NOT COMPARED: ' "$RUNNER_TEMP/said"
+      - name: What each end of the volumes script makes of the leg
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/ends/bundle/bin" "$RUNNER_TEMP/ends/stub"
+          touch "$RUNNER_TEMP/ends/bundle/bin/system_truth"
+          # In the place of sudo, and so of the script: it ends as it is told.
+          # shellcheck disable=SC2016 # the dollar is the stub's
+          printf '#!/bin/sh\nexit "$END"\n' >"$RUNNER_TEMP/ends/stub/sudo"
+          chmod +x "$RUNNER_TEMP/ends/stub/sudo"
+          # Nothing could be made (3): said, and green. A difference, a refusal, or
+          # something not removed: red.
+          for pair in 0:0 1:1 2:2 3:0 4:4; do
+            got=0
+            END=${pair%:*} PATH="$RUNNER_TEMP/ends/stub:$PATH" \
+              bash .github/scripts/libprobe-system-truth.sh "$RUNNER_TEMP/ends/bundle" >"$RUNNER_TEMP/said" || got=$?
+            [ "$got" = "${pair#*:}" ] || { echo "::error::an end of ${pair%:*} gives $got"; exit 1; }
+            [ "${pair%:*}" != 3 ] || grep -q '^NOT COMPARED: ' "$RUNNER_TEMP/said" || { echo "::error::3 is not said"; exit 1; }
+          done
       - name: Every case
         run: sudo -n env "RUNNER_TEMP=$RUNNER_TEMP" bash .github/scripts/libprobe-storage-volumes-selftest.sh --on-a-disposable-machine
       - name: As external-e2e.yml calls it

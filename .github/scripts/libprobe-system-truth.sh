@@ -36,11 +36,17 @@ out=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/system-truth.XXXXXX") || exit 2
 
 storage() {
   # Root: for the volumes, and because the tools that read them ask for it.
-  sudo -n bash "$here/libprobe-storage-volumes.sh" --on-a-disposable-machine "$out" "$program"
+  local rc=0
+  sudo -n bash "$here/libprobe-storage-volumes.sh" --on-a-disposable-machine "$out" "$program" || rc=$?
+  # 3: the machine has none of the tools or modules, or a mirror was too slow.
+  # That says nothing of the library. Every other end but 0 is a failure.
+  [ "$rc" = 3 ] || return "$rc"
+  echo "NOT COMPARED: none of the volumes could be made here, each NOT MADE line says why"
+  echo "::warning::storage: nothing was compared with the system, no volume could be made"
 }
 
 facts() {
-  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+  timeout -k 5 120 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
     -File "$(cygpath -w "$here/libprobe-windows-facts.ps1")" -Out "$(cygpath -w "$1")" </dev/null
 }
 
@@ -48,11 +54,11 @@ windows() {
   local rc=0
   # 3: a question had no answer. It is said, and the others are compared.
   facts "$out/before.json" || [ $? = 3 ] || { echo "::error::Windows was not asked"; return 1; }
-  timeout 120 "$program" read windows "$(cygpath -w "$out/library.json")" </dev/null ||
+  timeout -k 5 120 "$program" read windows "$(cygpath -w "$out/library.json")" </dev/null ||
     { echo "::error::read ended with $?"; rc=1; }
   facts "$out/after.json" || [ $? = 3 ] || { echo "::error::Windows was not asked again"; return 1; }
   [ -s "$out/library.json" ] || return 1
-  timeout 60 "$program" compare windows "$(cygpath -w "$out/before.json")" \
+  timeout -k 5 60 "$program" compare windows "$(cygpath -w "$out/before.json")" \
     "$(cygpath -w "$out/library.json")" "$(cygpath -w "$out/after.json")" </dev/null ||
     { echo "::error::compare ended with $?"; rc=1; }
   return "$rc"

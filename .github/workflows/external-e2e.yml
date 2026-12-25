@@ -181,8 +181,9 @@ jobs:
     needs: [ack]
     runs-on: ${{ matrix.runner }}
     environment: private-source
-    # The longest leg seen took under 10 min.
-    timeout-minutes: 40
+    # The longest leg seen took under 10 min. Above the sum of the steps' own
+    # limits (51), so that a slow step ends by its own and says so.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -281,9 +282,13 @@ jobs:
       # A figure that differs fails the leg. A bundle of an older commit has no
       # program for it: one line says so, and the leg does not depend on it.
       # Last, after the report is away: it installs the tools of those volumes.
+      # Where no volume at all can be made, it says so and stays green too.
+      # 12 minutes: on Linux 660 s (20 check + 180 install + 20 check + 80 make +
+      # 2 x 110 stages + 60 settle + 80 remove) and 28 s to kill what hangs; on
+      # Windows 420 s (2 x 120 facts + 120 read + 60 compare) and 20 s.
       - name: The library against the system itself
         if: ${{ !cancelled() && (matrix.platform == 'linux-amd64' || runner.os == 'Windows') }}
-        timeout-minutes: 8
+        timeout-minutes: 12
         shell: bash
         run: bash "$TRUTH" bundle
 
