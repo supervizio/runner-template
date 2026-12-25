@@ -101,6 +101,8 @@ env:
   PLAN: .github/scripts/libprobe-e2e-plan.sh
   # What the library must not do to the machine, checked on Windows and macOS.
   GUARDS: .github/scripts/libprobe-e2e-guards.sh
+  # The library against the system itself, on linux-amd64 and Windows.
+  TRUTH: .github/scripts/libprobe-system-truth.sh
   # Seconds one stage may take. The longest seen took 331 (windows-amd64).
   STAGE_LIMIT_S: "600"
   # The release the OpenBSD bundles were linked for (see the boot step).
@@ -216,6 +218,9 @@ jobs:
           sparse-checkout: |
             /.github/scripts/libprobe-e2e-plan.sh
             /.github/scripts/libprobe-e2e-guards.sh
+            /.github/scripts/libprobe-system-truth.sh
+            /.github/scripts/libprobe-storage-volumes.sh
+            /.github/scripts/libprobe-windows-facts.ps1
       - name: Download the test bundle (binaries and a plan, no source)
         shell: bash
         env:
@@ -271,6 +276,16 @@ jobs:
           # A retry runs only when attempt 1 lost its machine; were that one to
           # have uploaded all the same, the retry's report is the leg's.
           overwrite: true
+      # The library against the system itself: on Linux with RAID, LVM, LUKS and
+      # ZFS volumes made on files for it, on Windows with the figures of Windows.
+      # A figure that differs fails the leg. A bundle of an older commit has no
+      # program for it: one line says so, and the leg does not depend on it.
+      # Last, after the report is away: it installs the tools of those volumes.
+      - name: The library against the system itself
+        if: ${{ !cancelled() && (matrix.platform == 'linux-amd64' || runner.os == 'Windows') }}
+        timeout-minutes: 8
+        shell: bash
+        run: bash "$TRUTH" bundle
 
   # --- Native legs whose machine was lost ---------------------------------------
   # A matrix has one set of outputs for all its legs, so the jobs API tells them
