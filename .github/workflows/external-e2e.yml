@@ -101,6 +101,8 @@ env:
   PLAN: .github/scripts/libprobe-e2e-plan.sh
   # What the library must not do to the machine, checked on Windows and macOS.
   GUARDS: .github/scripts/libprobe-e2e-guards.sh
+  # The library against the system itself, on linux-amd64 and Windows.
+  TRUTH: .github/scripts/libprobe-system-truth.sh
   # Seconds one stage may take. The longest seen took 331 (windows-amd64).
   STAGE_LIMIT_S: "600"
   # The release the OpenBSD bundles were linked for (see the boot step).
@@ -179,8 +181,9 @@ jobs:
     needs: [ack]
     runs-on: ${{ matrix.runner }}
     environment: private-source
-    # The longest leg seen took under 10 min.
-    timeout-minutes: 40
+    # The longest leg seen took under 10 min. Above the sum of the steps' own
+    # limits (51), so that a slow step ends by its own and says so.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -216,6 +219,9 @@ jobs:
           sparse-checkout: |
             /.github/scripts/libprobe-e2e-plan.sh
             /.github/scripts/libprobe-e2e-guards.sh
+            /.github/scripts/libprobe-system-truth.sh
+            /.github/scripts/libprobe-storage-volumes.sh
+            /.github/scripts/libprobe-windows-facts.ps1
       - name: Download the test bundle (binaries and a plan, no source)
         shell: bash
         env:
@@ -271,6 +277,20 @@ jobs:
           # A retry runs only when attempt 1 lost its machine; were that one to
           # have uploaded all the same, the retry's report is the leg's.
           overwrite: true
+      # The library against the system itself: on Linux with RAID, LVM, LUKS and
+      # ZFS volumes made on files for it, on Windows with the figures of Windows.
+      # A figure that differs fails the leg. A bundle of an older commit has no
+      # program for it: one line says so, and the leg does not depend on it.
+      # Last, after the report is away: it installs the tools of those volumes.
+      # Where no volume at all can be made, it says so and stays green too.
+      # 12 minutes: on Linux 660 s (20 check + 180 install + 20 check + 80 make +
+      # 2 x 110 stages + 60 settle + 80 remove) and 28 s to kill what hangs; on
+      # Windows 580 s (2 x 200 facts + 120 read + 60 compare) and 20 s.
+      - name: The library against the system itself
+        if: ${{ !cancelled() && (matrix.platform == 'linux-amd64' || runner.os == 'Windows') }}
+        timeout-minutes: 12
+        shell: bash
+        run: bash "$TRUTH" bundle
 
   # --- Native legs whose machine was lost ---------------------------------------
   # A matrix has one set of outputs for all its legs, so the jobs API tells them
