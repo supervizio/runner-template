@@ -285,7 +285,7 @@ jobs:
       # Where no volume at all can be made, it says so and stays green too.
       # 12 minutes: on Linux 660 s (20 check + 180 install + 20 check + 80 make +
       # 2 x 110 stages + 60 settle + 80 remove) and 28 s to kill what hangs; on
-      # Windows 420 s (2 x 120 facts + 120 read + 60 compare) and 20 s.
+      # Windows 580 s (2 x 200 facts + 120 read + 60 compare) and 20 s.
       - name: The library against the system itself
         if: ${{ !cancelled() && (matrix.platform == 'linux-amd64' || runner.os == 'Windows') }}
         timeout-minutes: 12

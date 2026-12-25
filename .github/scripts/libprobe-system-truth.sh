@@ -46,7 +46,8 @@ storage() {
 }
 
 facts() {
-  timeout -k 5 120 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+  # The first question to WMI took 77 s on a cold arm64 machine, the second 6 s.
+  timeout -k 5 200 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
     -File "$(cygpath -w "$here/libprobe-windows-facts.ps1")" -Out "$(cygpath -w "$1")" </dev/null
 }
 
