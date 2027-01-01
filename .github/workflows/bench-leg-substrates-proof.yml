@@ -36,6 +36,8 @@ name: Bench leg substrates proof
 on:
   workflow_dispatch:
   push:
+    # On a working branch only: develop, main and a promotion would repeat it.
+    branches-ignore: [develop, main, 'promote/**']
     paths:
       - '.github/workflows/bench-leg-substrates-proof.yml'
 

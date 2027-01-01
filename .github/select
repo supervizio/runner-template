@@ -1,0 +1,53 @@
+# Which jobs of .github/workflows/quick.yml a pull request to develop reaches.
+# Format and rules: https://github.com/kodflow/post-commit/blob/main/select/README.md
+#
+# A path no line names runs everything. That is meant for quick.yml, and for a
+# workflow or a folder nobody has placed here yet: do not claim them with a wider
+# pattern. .github/scripts/check-lanes.py, on every pull request, refuses a file a
+# job reads and its line does not name.
+
+# job           paths
+
+# Always. The rest of its line is what no other job reads.
+lanes           *  /.github/select  /.github/flow-policy.json  /.github/scripts/check-lanes.py
+addresses       *  **/*.md  /.devcontainer/**  /.githooks/**  /.claude/**  /mkdocs.yml  .gitignore
+addresses       /.coderabbit.yaml  /.coderabbit.local.yaml  /.pr_agent.toml  /.github/actionlint.yaml
+# Read by e2e.yml's NixOS legs alone, which run from main.
+addresses       /.github/nixos-leg/**
+
+# check_run_retention.py reads every workflow and every action.
+contract        /release-contract/**  /.github/actions/**  /.github/scripts/**  /.github/solarish-leg/**
+# Named by the qemu-vm action, which check-lanes.py follows.
+contract        /.github/keys/**
+contract        /.github/workflows/agent-packages.yml  /.github/workflows/bench-leg-substrates-proof.yml
+contract        /.github/workflows/bsd-leg-selftest.yml  /.github/workflows/ci.yml
+contract        /.github/workflows/cleanup-external-e2e.yml  /.github/workflows/cleanup-product-runs.yml
+contract        /.github/workflows/dinit-container-proof.yml  /.github/workflows/docker-images.yml
+contract        /.github/workflows/e2e.yml  /.github/workflows/external-e2e.yml  /.github/workflows/init-swap-proof.yml
+contract        /.github/workflows/libprobe-e2e-plan-selftest.yml  /.github/workflows/libprobe-solarish.yml
+contract        /.github/workflows/libprobe-system-truth-selftest.yml  /.github/workflows/openbsd-abi-proof.yml
+contract        /.github/workflows/post-commit.yml  /.github/workflows/private-addresses.yml
+contract        /.github/workflows/probe-evidence-selftest.yml  /.github/workflows/qemu-vm-selftest.yml
+contract        /.github/workflows/release-contract-proof.yml  /.github/workflows/release-contract.yml
+contract        /.github/workflows/release.yml  /.github/workflows/selftest.yml  /.github/workflows/sweep.yml
+contract        /.github/workflows/upgrade-leg-selftest.yml  /.github/workflows/validate-release-doorbell.yml
+contract        /.github/workflows/validate-release.yml
+
+addresses       /.github/workflows/private-addresses.yml  /.github/scripts/check-private-addresses.sh
+
+bsd-leg         /.github/workflows/bsd-leg-selftest.yml  /.github/bsd-leg/**
+
+e2e-plan        /.github/workflows/libprobe-e2e-plan-selftest.yml
+e2e-plan        /.github/scripts/libprobe-e2e-plan.sh  /.github/scripts/libprobe-e2e-plan-selftest.sh
+e2e-plan        /.github/scripts/libprobe-e2e-guards.sh  /.github/scripts/libprobe-e2e-guards-selftest.sh
+
+system-truth    /.github/workflows/libprobe-system-truth-selftest.yml  /.github/scripts/libprobe-system-truth.sh
+system-truth    /.github/scripts/libprobe-storage-volumes.sh  /.github/scripts/libprobe-storage-volumes-selftest.sh
+system-truth    /.github/scripts/libprobe-windows-facts.ps1  /.github/scripts/libprobe-windows-facts-selftest.sh
+
+probe-evidence  /.github/workflows/probe-evidence-selftest.yml
+probe-evidence  /.github/probe-evidence/**  /.github/actions/probe-evidence/**
+
+upgrade-leg     /.github/workflows/upgrade-leg-selftest.yml  /.github/upgrade-leg/**
+
+qemu-vm         /.github/workflows/qemu-vm-selftest.yml  /.github/actions/qemu-vm/**  /.github/keys/**

@@ -2,19 +2,19 @@
 #
 # This repository is public: a private address committed here names a host on
 # a private network and stays readable in history, forks and caches. The check
-# runs on every pull request and push to main, over all tracked files rather
-# than a few extensions. .github/scripts/check-private-addresses.sh says what it
+# runs on every pull request, over all tracked files rather than a few
+# extensions. .github/scripts/check-private-addresses.sh says what it
 # matches and why there is no allowlist.
 name: private-addresses
 
+# Called by quick.yml on every pull request and by ci.yml on every promotion.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # By its own name: called, github.workflow is the caller's.
+  group: private-addresses-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

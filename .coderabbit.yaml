@@ -109,7 +109,7 @@ reviews:
     labels: []
     drafts: false
     base_branches:
-      - main
+      - ^develop$
     ignore_usernames:
       - kodflow-ci[bot]
   finishing_touches:

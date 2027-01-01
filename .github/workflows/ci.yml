@@ -1,0 +1,108 @@
+# PROMOTIONS: everything this repository can prove about itself, on the promoted
+# commit. A promotion is a `promote/` branch opened by the kodflow-ci App;
+# `promotion`, the first job, fails for any other pull request, and every job
+# waits for it. Nothing is selected.
+# https://github.com/kodflow/post-commit/blob/main/flow/README.md
+#
+# main is what the private repositories run: a repository_dispatch always takes the
+# workflows of the default branch. So this is the last check before they meet a
+# change. It cannot run their lanes (e2e.yml, external-e2e.yml, the packages): the
+# private-source environment admits main only.
+#
+# main only moves by a promotion, whose tree is the one tested here: no test runs
+# again on the push. docker-images.yml and release-contract-proof.yml start there.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
+  # By hand, on any branch: the guests before a promotion.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promotion:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: only a promotion
+        if: >-
+          github.event_name == 'pull_request'
+          && !(startsWith(github.head_ref, 'promote/')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::this pull request is not a promotion: it goes to develop"
+          exit 1
+
+  lanes:
+    needs: [promotion]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check-lanes.py
+
+  addresses:
+    needs: [promotion]
+    uses: ./.github/workflows/private-addresses.yml
+
+  contract:
+    needs: [promotion]
+    uses: ./.github/workflows/release-contract.yml
+
+  bsd-leg:
+    needs: [promotion]
+    uses: ./.github/workflows/bsd-leg-selftest.yml
+
+  e2e-plan:
+    needs: [promotion]
+    uses: ./.github/workflows/libprobe-e2e-plan-selftest.yml
+
+  system-truth:
+    needs: [promotion]
+    uses: ./.github/workflows/libprobe-system-truth-selftest.yml
+
+  probe-evidence:
+    needs: [promotion]
+    uses: ./.github/workflows/probe-evidence-selftest.yml
+
+  upgrade-leg:
+    needs: [promotion]
+    uses: ./.github/workflows/upgrade-leg-selftest.yml
+
+  qemu-vm:
+    needs: [promotion]
+    uses: ./.github/workflows/qemu-vm-selftest.yml
+
+  # Built for both architectures, never published: the push to main does that. Not
+  # by hand, where docker-images.yml would publish.
+  image:
+    needs: [promotion]
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      packages: write # what docker-images.yml declares; a pull request logs in nowhere
+    uses: ./.github/workflows/docker-images.yml
+
+  ci-main:
+    if: always()
+    needs: [promotion, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm, image]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          jq -e --arg event "$EVENT" 'length > 0 and (to_entries | all(.[]; .value.result == "success"
+            or ($event == "workflow_dispatch" and .key == "image" and .value.result == "skipped")))' <<< "$NEEDS"

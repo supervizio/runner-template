@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "quick": ".github/workflows/quick.yml",
+  "full": ".github/workflows/ci.yml",
+  "promotion_checks": ["ci-main"],
+  "exceptions": [
+    {"rule": "timeout", "job": "bsd-leg", "minutes": 40, "reason": "the limit of its guests, which quick never starts; its own job has 5"},
+    {"rule": "timeout", "job": "probe-evidence", "minutes": 45, "reason": "the limit of its guests, which quick never starts; its own jobs have 20 at most"},
+    {"rule": "timeout", "job": "upgrade-leg", "minutes": 45, "reason": "the limit of its guests, which quick never starts; its own jobs have 15 at most"},
+    {"rule": "timeout", "job": "system-truth", "minutes": 45, "reason": "the sum of the script's own limits; 2 minutes in practice"}
+  ]
+}

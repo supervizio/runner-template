@@ -11,6 +11,39 @@ The devcontainer-template plumbing it was created from is still here
 (`docker-images.yml`, `release.yml`, `.devcontainer/`, the root `AGENTS.md`). None
 of it is what anyone works on.
 
+## How a change reaches main
+
+develop first, then a promotion:
+[kodflow/post-commit, flow/README.md](https://github.com/kodflow/post-commit/blob/main/flow/README.md).
+
+| Step | Workflow | What runs |
+|---|---|---|
+| A pull request to `develop`, when it is marked ready (never on a push) | `quick.yml` | `.github/select` picks the jobs by path: the address check and `check-lanes.py` always, the contract's tests, and the parts of the self-tests that need no guest. A path the table does not name runs them all |
+| A promotion, `promote/<commit>` to `main`, ordered by the owner with `promote.sh` and opened by the kodflow-ci App | `ci.yml` | everything, guests included, plus the image build without publishing. It selects nothing |
+| The push to `main` it leaves | `docker-images.yml`, `release-contract-proof.yml`, on their paths | publication and live proof. No test runs again: the tree is the one tested |
+
+- **A caller only ever runs `main`.** A `repository_dispatch` takes the workflows
+  of the default branch, and the `private-source` environment admits `main` only.
+  So a merge into `develop` changes nothing for agent or libprobe; the promotion
+  does, and it is the last check before they meet the change. Promote this
+  repository before the product change that needs it.
+- **A pin is a commit of `main`.** agent and libprobe pin `release-contract/` by
+  commit, and `validate-release.yml` applies main's `policy.json`: move a pin
+  after the promotion, never to a commit that is on `develop` alone.
+- **The stubs too**: kodflow/post-commit opens its syncs on `develop`, so a moved
+  pin of kodflow/runner-template reaches the callers at the next promotion.
+- **Guests before a promotion**: `gh workflow run bsd-leg-selftest.yml --ref
+  <branch>` (or any self-test, or `ci.yml` for all). A push starts none of them.
+- **Runs live 7 days here** (the retention setting, `release-contract/README.md`
+  D1), and `promote.sh` reads the quick run of the last pull request merged into
+  `develop`. Past 7 days it says `no green ci-develop`: merge another pull request
+  into `develop`, then promote. The sweeps never touch those runs;
+  `check-lanes.py` fails if one of them names `quick.yml`, `ci.yml` or
+  `post-commit.yml`.
+- **Adding a workflow or a helper**: a line in `.github/select`. Until then its
+  path runs everything. `check-lanes.py` refuses a file a job reads and the table
+  sends elsewhere, and a job that is not in both lanes.
+
 ## What each workflow is for
 
 | File | Trigger | What it does |
@@ -23,21 +56,22 @@ of it is what anyone works on.
 | `sweep.yml` | hourly | A STUB: deletes the `repository_dispatch` runs of `agent-packages.yml`, `libprobe-solarish.yml` and `selftest.yml` no caller took back (completed for two hours, alive for three). |
 | `cleanup-external-e2e.yml` | `workflow_run` on `e2e.yml` and `external-e2e.yml` | Deletes each dispatched run once it finishes, so no public trace of a private-source run remains. `repository_dispatch` runs only — a `workflow_dispatch` is someone debugging on purpose. |
 | `cleanup-product-runs.yml` | every 15 min, `workflow_dispatch` | Deletes every completed run of `e2e.yml`, `external-e2e.yml`, `agent-packages.yml` and `libprobe-solarish.yml` 30 min after it completed, whatever its event, and fails if a delete is refused. The net under the janitor above and the callers' own cleanup; never `validate-release.yml`. See "Product runs" in the root `CLAUDE.md`. |
-| `release-contract.yml` | PR and push on `release-contract/**`, `e2e.yml`, `.github/scripts/**` | Tests the release contract's validator on Linux, macOS, Windows and Python 3.9, and re-derives the manifest test vector with coreutils alone. See "The release contract" below. |
-| `private-addresses.yml` | every PR, push to `main` | Fails if any tracked file holds an RFC 1918 address (`.github/scripts/check-private-addresses.sh`, no allowlist). Prints file:line only. |
+| `quick.yml`, `ci.yml` | pull request to `develop` marked ready; promotion to `main` | The two lanes, see "How a change reaches main" above. |
+| `release-contract.yml` | called by both lanes, `workflow_dispatch` | Tests the release contract's validator on Linux, macOS, Windows and Python 3.9, and re-derives the manifest test vector with coreutils alone. See "The release contract" below. |
+| `private-addresses.yml` | called by both lanes, `workflow_dispatch` | Fails if any tracked file holds an RFC 1918 address (`.github/scripts/check-private-addresses.sh`, no allowlist). Prints file:line only. |
 | `validate-release.yml` | `repository_dispatch[validate-release]`, `workflow_dispatch` | The **release** lane: validates a candidate's exact bytes, pulled by digest from the private repository's GHCR package. agent's legs are `e2e.yml` called in release mode. See "The release contract" below. |
 | `validate-release-doorbell.yml` | `workflow_run` on `validate-release` | Posts a commit status on the validated private commit so the private side wakes and builds the receipt. The lane's only credential (a kodflow-ci App token, in the `private-source` environment). |
 | `release-contract-proof.yml` | push to `main` on its own path, `workflow_dispatch` | Measures, on real GitHub objects, the behaviours the release contract relies on, and fails if one of them changes. Never runs on a branch push: its jobs hold `contents: write`. |
-| `qemu-vm-selftest.yml` | push on its own paths | Exercises `.github/actions/qemu-vm` against the upstream cloud images the Linux legs use, before those legs depend on it. |
-| `bsd-leg-selftest.yml` | push on its own paths, `workflow_dispatch` | Boots every BSD guest `e2e.yml` boots and runs `.github/bsd-leg` in it with a stand-in binary, before those legs depend on it; also asserts what `on-runner.sh` must refuse. |
-| `libprobe-e2e-plan-selftest.yml` | push on its own paths, `workflow_dispatch` | Runs the plan runner of `external-e2e.yml` with stand-in stages (one that never ends, one that ignores the first signal, one that leaves a child behind, on OpenBSD and NetBSD one that hangs in its second thread) on the six hosted machines and in the three BSD guests. Also `libprobe-e2e-guards.sh`, the two checks of the Windows and macOS legs (no folder named after a variable; root starts no program an ordinary account owns), with the fault made on purpose and without it. |
-| `libprobe-system-truth-selftest.yml` | push on its own paths, `workflow_dispatch` | Runs what `external-e2e.yml` asks the system itself, with a stand-in for the program that compares: `libprobe-storage-volumes.sh` on a hosted Linux machine (the volumes are what it says, it refuses a machine that has some, nothing is left, also when it is stopped), `libprobe-windows-facts.ps1` on the two hosted Windows ones. |
-| `probe-evidence-selftest.yml` | push on its own paths, `workflow_dispatch` | Runs `.github/probe-evidence` with a stand-in binary on every kind of system `e2e.yml` records (guests, containers, hosted macOS and Windows), and fails on a section that says nothing usable and is not a known gap. |
-| `upgrade-leg-selftest.yml` | push on its own paths, `workflow_dispatch` | Runs `.github/upgrade-leg` with stand-ins for the published package and the kit's script: every verdict on the runner, and the part that runs in the machine on each kind of system `e2e.yml` gives it. |
-| `openbsd-abi-proof.yml` | push on its own path | Runs the OpenBSD link shape across releases and link modes, to answer which OpenBSD binary runs where by executing it. |
-| `dinit-container-proof.yml` | push on its own paths | Proves dinit coverage needs no VM: a Chimera rootfs makes a container where dinit is really PID 1, a service in `/etc/dinit.d` starts, and apk-tools 3 still installs nfpm's v2 `.apk`. |
-| `init-swap-proof.yml` | push on its own path | Why a systemd-built Debian CLOUD IMAGE cannot be converted to SysVinit. It does **not** mean `debian-sysvinit` needs a VM: see `bench-leg-substrates-proof.yml`. |
-| `bench-leg-substrates-proof.yml` | push on its own paths | Proves the artix-dinit and debian-sysvinit legs need no VM: pacman and dinit together in the official Artix dinit image, and real SysVinit as PID 1 in a container. |
+| `qemu-vm-selftest.yml` | called by both lanes, `workflow_dispatch` | Exercises `.github/actions/qemu-vm` against the upstream cloud images the Linux legs use, before those legs depend on it. |
+| `bsd-leg-selftest.yml` | called by both lanes (guests in `ci.yml` only), `workflow_dispatch` | Boots every BSD guest `e2e.yml` boots and runs `.github/bsd-leg` in it with a stand-in binary, before those legs depend on it; also asserts what `on-runner.sh` must refuse. |
+| `libprobe-e2e-plan-selftest.yml` | called by both lanes (guests in `ci.yml` only), `workflow_dispatch` | Runs the plan runner of `external-e2e.yml` with stand-in stages (one that never ends, one that ignores the first signal, one that leaves a child behind, on OpenBSD and NetBSD one that hangs in its second thread) on the six hosted machines and in the three BSD guests. Also `libprobe-e2e-guards.sh`, the two checks of the Windows and macOS legs (no folder named after a variable; root starts no program an ordinary account owns), with the fault made on purpose and without it. |
+| `libprobe-system-truth-selftest.yml` | called by both lanes, `workflow_dispatch` | Runs what `external-e2e.yml` asks the system itself, with a stand-in for the program that compares: `libprobe-storage-volumes.sh` on a hosted Linux machine (the volumes are what it says, it refuses a machine that has some, nothing is left, also when it is stopped), `libprobe-windows-facts.ps1` on the two hosted Windows ones. |
+| `probe-evidence-selftest.yml` | called by both lanes (guests in `ci.yml` only), `workflow_dispatch` | Runs `.github/probe-evidence` with a stand-in binary on every kind of system `e2e.yml` records (guests, containers, hosted macOS and Windows), and fails on a section that says nothing usable and is not a known gap. |
+| `upgrade-leg-selftest.yml` | called by both lanes (guests in `ci.yml` only), `workflow_dispatch` | Runs `.github/upgrade-leg` with stand-ins for the published package and the kit's script: every verdict on the runner, and the part that runs in the machine on each kind of system `e2e.yml` gives it. |
+| `openbsd-abi-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Runs the OpenBSD link shape across releases and link modes, to answer which OpenBSD binary runs where by executing it. |
+| `dinit-container-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Proves dinit coverage needs no VM: a Chimera rootfs makes a container where dinit is really PID 1, a service in `/etc/dinit.d` starts, and apk-tools 3 still installs nfpm's v2 `.apk`. |
+| `init-swap-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Why a systemd-built Debian CLOUD IMAGE cannot be converted to SysVinit. It does **not** mean `debian-sysvinit` needs a VM: see `bench-leg-substrates-proof.yml`. |
+| `bench-leg-substrates-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Proves the artix-dinit and debian-sysvinit legs need no VM: pacman and dinit together in the official Artix dinit image, and real SysVinit as PID 1 in a container. |
 | `docker-images.yml`, `release.yml`, `post-commit.yml` | various | Inherited from the template. `post-commit.yml` is the required merge gate and stays on `ubuntu-latest` — see below. |
 
 ## Where the work runs
@@ -357,7 +391,7 @@ the called workflow, and nothing in release mode needs one:
 To prove the merge lane is unchanged after touching this: a branch
 `workflow_dispatch` no longer can (its legs stop at the main-only
 `private-source` environment, see "The kodflow-ci App"); dispatch `e2e.yml` on
-`main` after merge with an agent CI run whose artifacts have not expired (they
+`main` after the promotion with an agent CI run whose artifacts have not expired (they
 live one day), no `sha`, then delete the run.
 
 ## Two things that have cost real time here

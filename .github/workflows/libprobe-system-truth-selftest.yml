@@ -11,16 +11,12 @@
 # The runners are external-e2e.yml's. Move them together.
 name: System truth self-test
 
+# quick.yml calls it when a pull request touches what it reads (.github/select),
+# ci.yml on every promotion. By hand, on any branch:
+# gh workflow run libprobe-system-truth-selftest.yml --ref <branch>.
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/libprobe-system-truth-selftest.yml'
-      - '.github/scripts/libprobe-system-truth.sh'
-      - '.github/scripts/libprobe-storage-volumes.sh'
-      - '.github/scripts/libprobe-storage-volumes-selftest.sh'
-      - '.github/scripts/libprobe-windows-facts.ps1'
-      - '.github/scripts/libprobe-windows-facts-selftest.sh'
 
 permissions:
   contents: read
