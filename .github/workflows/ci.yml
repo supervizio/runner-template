@@ -83,6 +83,10 @@ jobs:
     needs: [promotion]
     uses: ./.github/workflows/qemu-vm-selftest.yml
 
+  image-lint:
+    needs: [promotion]
+    uses: ./.github/workflows/image-lint.yml
+
   # Built for both architectures, never published: the push to main does that. Not
   # by hand, where docker-images.yml would publish.
   image:
@@ -95,7 +99,7 @@ jobs:
 
   ci-main:
     if: always()
-    needs: [promotion, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm, image]
+    needs: [promotion, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm, image-lint, image]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

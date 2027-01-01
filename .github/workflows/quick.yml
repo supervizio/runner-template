@@ -98,9 +98,14 @@ jobs:
     if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'qemu-vm') }}
     uses: ./.github/workflows/qemu-vm-selftest.yml
 
+  image-lint:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'image-lint') }}
+    uses: ./.github/workflows/image-lint.yml
+
   ci-develop:
     if: always()
-    needs: [select, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm]
+    needs: [select, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm, image-lint]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

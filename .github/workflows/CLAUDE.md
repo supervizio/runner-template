@@ -18,7 +18,7 @@ develop first, then a promotion:
 
 | Step | Workflow | What runs |
 |---|---|---|
-| A pull request to `develop`, when it is marked ready (never on a push) | `quick.yml` | `.github/select` picks the jobs by path: the address check and `check-lanes.py` always, the contract's tests, and the parts of the self-tests that need no guest. A path the table does not name runs them all |
+| A pull request to `develop`, when it is marked ready (never on a push) | `quick.yml` | `.github/select` picks the jobs by path: the address check and `check-lanes.py` always, the contract's tests, the lint of the image, and the parts of the self-tests that need no guest. A path the table does not name runs them all |
 | A promotion, `promote/<commit>` to `main`, ordered by the owner with `promote.sh` and opened by the kodflow-ci App | `ci.yml` | everything, guests included, plus the image build without publishing. It selects nothing |
 | The push to `main` it leaves | `docker-images.yml`, `release-contract-proof.yml`, on their paths | publication and live proof. No test runs again: the tree is the one tested |
 
@@ -34,12 +34,9 @@ develop first, then a promotion:
   pin of kodflow/runner-template reaches the callers at the next promotion.
 - **Guests before a promotion**: `gh workflow run bsd-leg-selftest.yml --ref
   <branch>` (or any self-test, or `ci.yml` for all). A push starts none of them.
-- **Runs live 7 days here** (the retention setting, `release-contract/README.md`
-  D1), and `promote.sh` reads the quick run of the last pull request merged into
-  `develop`. Past 7 days it says `no green ci-develop`: merge another pull request
-  into `develop`, then promote. The sweeps never touch those runs;
-  `check-lanes.py` fails if one of them names `quick.yml`, `ci.yml` or
-  `post-commit.yml`.
+- **The sweeps never delete a run a promotion reads**: `check-lanes.py` fails if
+  one of them names `quick.yml`, `ci.yml` or `post-commit.yml`. GitHub itself
+  deletes every run after 7 days here (`release-contract/README.md` D1).
 - **Adding a workflow or a helper**: a line in `.github/select`. Until then its
   path runs everything. `check-lanes.py` refuses a file a job reads and the table
   sends elsewhere, and a job that is not in both lanes.
@@ -72,6 +69,7 @@ develop first, then a promotion:
 | `dinit-container-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Proves dinit coverage needs no VM: a Chimera rootfs makes a container where dinit is really PID 1, a service in `/etc/dinit.d` starts, and apk-tools 3 still installs nfpm's v2 `.apk`. |
 | `init-swap-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Why a systemd-built Debian CLOUD IMAGE cannot be converted to SysVinit. It does **not** mean `debian-sysvinit` needs a VM: see `bench-leg-substrates-proof.yml`. |
 | `bench-leg-substrates-proof.yml` | push of its own file to a working branch, `workflow_dispatch` | Proves the artix-dinit and debian-sysvinit legs need no VM: pacman and dinit together in the official Artix dinit image, and real SysVinit as PID 1 in a container. |
+| `image-lint.yml` | called by both lanes, `workflow_dispatch` | `.github/scripts/check-image.sh`: hadolint, the COPY sources, the base image's tag, the scripts and the JSON and YAML of `.devcontainer/images/`, without a build. |
 | `docker-images.yml`, `release.yml`, `post-commit.yml` | various | Inherited from the template. `post-commit.yml` is the required merge gate and stays on `ubuntu-latest` — see below. |
 
 ## Where the work runs

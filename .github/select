@@ -24,6 +24,7 @@ contract        /.github/workflows/bsd-leg-selftest.yml  /.github/workflows/ci.y
 contract        /.github/workflows/cleanup-external-e2e.yml  /.github/workflows/cleanup-product-runs.yml
 contract        /.github/workflows/dinit-container-proof.yml  /.github/workflows/docker-images.yml
 contract        /.github/workflows/e2e.yml  /.github/workflows/external-e2e.yml  /.github/workflows/init-swap-proof.yml
+contract        /.github/workflows/image-lint.yml
 contract        /.github/workflows/libprobe-e2e-plan-selftest.yml  /.github/workflows/libprobe-solarish.yml
 contract        /.github/workflows/libprobe-system-truth-selftest.yml  /.github/workflows/openbsd-abi-proof.yml
 contract        /.github/workflows/post-commit.yml  /.github/workflows/private-addresses.yml
@@ -51,3 +52,6 @@ probe-evidence  /.github/probe-evidence/**  /.github/actions/probe-evidence/**
 upgrade-leg     /.github/workflows/upgrade-leg-selftest.yml  /.github/upgrade-leg/**
 
 qemu-vm         /.github/workflows/qemu-vm-selftest.yml  /.github/actions/qemu-vm/**  /.github/keys/**
+
+image-lint      /.github/workflows/image-lint.yml  /.github/workflows/docker-images.yml
+image-lint      /.github/scripts/check-image.sh  /.devcontainer/images/**
