@@ -10,12 +10,17 @@
 # The releases and the action pins below are e2e.yml's. Move them together.
 name: BSD leg self-test
 
+# quick.yml calls it for the jobs that need no guest, when a pull request touches
+# what they read (.github/select); ci.yml, on a promotion, for all of them. By
+# hand, on any branch: gh workflow run bsd-leg-selftest.yml --ref <branch>.
 on:
+  workflow_call:
+    inputs:
+      guests:
+        description: Also run the jobs that boot a guest.
+        type: boolean
+        default: true
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/bsd-leg-selftest.yml'
-      - '.github/bsd-leg/**'
 
 permissions:
   contents: read
@@ -33,10 +38,14 @@ jobs:
 
   guest:
     name: ${{ matrix.guest }} ${{ matrix.arch }}
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # The legs of the private callers need the same hosted machines.
+      max-parallel: 6
       matrix:
         arch: [x86_64, aarch64]
         guest: [FreeBSD 15.1, FreeBSD 14.5, NetBSD 10.1, OpenBSD 7.3, OpenBSD 7.4, OpenBSD 7.5, OpenBSD 7.6, OpenBSD 7.7, OpenBSD 7.8, OpenBSD 7.9, OpenBSD 8.0]

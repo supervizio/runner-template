@@ -10,6 +10,8 @@ GitHub-specific configurations: workflows, templates, and instructions.
 ```
 .github/
 ├── workflows/          # GitHub Actions — see workflows/CLAUDE.md for what each one is for
+├── select              # which jobs of quick.yml a path reaches
+├── flow-policy.json    # develop, then promotions to main (kodflow/post-commit, flow/README.md)
 ├── actions/
 │   ├── qemu-vm/        # Throwaway QEMU+KVM guest on a hosted runner
 │   │   ├── action.yml        # image verified by pinned hash, signed checksum or signed image
@@ -19,6 +21,7 @@ GitHub-specific configurations: workflows, templates, and instructions.
 ├── keys/               # PUBLIC OpenPGP keys qemu-vm verifies upstream images with (keys/CLAUDE.md)
 ├── nixos-leg/flake.nix # the NixOS system e2e.yml's nixos-nix legs boot (supervizio's flake, overridden)
 ├── scripts/e2e_families.py # e2e.yml resolve (merge lane): which families the agent run built; the rest are not-built
+├── scripts/check-lanes.py # the two lanes, the table and the sweeps agree; on every pull request
 ├── scripts/check_run_retention.py # one-day uploads, no product bytes in the Actions cache (root CLAUDE.md, "Product runs")
 ├── bsd-leg/            # what e2e.yml's BSD legs run in the guest (record the probe) and on the runner (judge it)
 ├── probe-evidence/     # merge lane: records the probe beside the system's own numbers (probe-evidence/CLAUDE.md)
@@ -46,4 +49,4 @@ it runs (GitHub-hosted only) and why.
 
 - Workflows use reusable actions where possible
 - No repository-level secret for private repositories: the kodflow-ci App's key lives in the `private-source` environment (see workflows/CLAUDE.md)
-- Branch protection on main
+- Pull requests go to `develop`; `main` takes promotions only (workflows/CLAUDE.md, "How a change reaches main")

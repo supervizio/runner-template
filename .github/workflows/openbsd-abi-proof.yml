@@ -39,6 +39,8 @@ on:
   # Scoped to this one file. workflow_dispatch alone would make it unrunnable
   # until it reaches the default branch -- the trap qemu-vm-selftest.yml records.
   push:
+    # On a working branch only: develop, main and a promotion would repeat it.
+    branches-ignore: [develop, main, 'promote/**']
     paths:
       - '.github/workflows/openbsd-abi-proof.yml'
 

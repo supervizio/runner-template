@@ -10,15 +10,17 @@
 # The guests' releases and action pins are external-e2e.yml's. Move them together.
 name: E2E plan runner self-test
 
+# quick.yml calls it for the jobs that need no guest, when a pull request touches
+# what they read (.github/select); ci.yml, on a promotion, for all of them. By
+# hand, on any branch: gh workflow run libprobe-e2e-plan-selftest.yml --ref <branch>.
 on:
+  workflow_call:
+    inputs:
+      guests:
+        description: Also run the jobs that boot a guest.
+        type: boolean
+        default: true
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/libprobe-e2e-plan-selftest.yml'
-      - '.github/scripts/libprobe-e2e-plan.sh'
-      - '.github/scripts/libprobe-e2e-plan-selftest.sh'
-      - '.github/scripts/libprobe-e2e-guards.sh'
-      - '.github/scripts/libprobe-e2e-guards-selftest.sh'
 
 permissions:
   contents: read
@@ -55,6 +57,8 @@ jobs:
 
   guest:
     name: ${{ matrix.guest }}
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:

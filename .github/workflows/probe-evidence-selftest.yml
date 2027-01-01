@@ -9,13 +9,17 @@
 # together.
 name: Probe evidence self-test
 
+# quick.yml calls it for the jobs that need no guest, when a pull request touches
+# what they read (.github/select); ci.yml, on a promotion, for all of them. By
+# hand, on any branch: gh workflow run probe-evidence-selftest.yml --ref <branch>.
 on:
+  workflow_call:
+    inputs:
+      guests:
+        description: Also run the jobs that boot a guest.
+        type: boolean
+        default: true
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/probe-evidence-selftest.yml'
-      - '.github/probe-evidence/**'
-      - '.github/actions/probe-evidence/**'
 
 permissions:
   contents: read
@@ -27,10 +31,14 @@ concurrency:
 jobs:
   guest:
     name: ${{ matrix.guest }} ${{ matrix.arch }}
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      # The legs of the private callers need the same hosted machines.
+      max-parallel: 6
       matrix:
         guest: [freebsd 15.1, freebsd 14.5, netbsd 10.1, openbsd 7.3, openbsd 7.4, openbsd 7.5, openbsd 7.6, openbsd 7.7, openbsd 7.8, openbsd 7.9, openbsd 8.0, omnios r151054, solaris 11.4, debian 13, alpine 3.23]
         arch: [x86_64]
@@ -121,6 +129,8 @@ jobs:
   # The guests of the qemu-vm action, whose files come back through copy-back.
   qemu-vm:
     name: qemu-vm rocky
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:

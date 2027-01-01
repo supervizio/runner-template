@@ -56,6 +56,10 @@ right before a draft is published.
 
 ## Rules specific to this repository
 
+- Pull requests go to `develop`, as drafts, marked ready once finished: that is what
+  starts `quick.yml`. `main`, which is all agent and libprobe ever run, moves only by
+  a promotion the owner orders (`.github/workflows/CLAUDE.md`, "How a change reaches
+  main").
 - It is **public**. Nothing private goes in it: no private branch names, no internal
   lab addresses or paths, no secrets, no content of the private repositories'
   releases.

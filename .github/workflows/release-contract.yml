@@ -12,41 +12,11 @@
 # the format another tool (sha256sum -c, a Go or Rust reader) will produce.
 name: release-contract
 
+# quick.yml calls it when a pull request touches what these tests read
+# (.github/select): release-contract/, and the workflows, actions and scripts of
+# .github. ci.yml calls it on every promotion, so nothing runs again on main.
 on:
-  # e2e.yml and .github/scripts/ are here because the tests read them: the
-  # merge lane's not-built rules (FamilyLegsNotBuilt, E2eFamilies) are pinned
-  # by this suite, and a change to either must run it.
-  pull_request:
-    paths:
-      - "release-contract/**"
-      - ".github/workflows/release-contract.yml"
-      - ".github/workflows/e2e.yml"
-      - ".github/scripts/**"
-      - ".github/workflows/agent-packages.yml"
-      - ".github/workflows/external-e2e.yml"
-      - ".github/workflows/validate-release-doorbell.yml"
-      - ".github/workflows/libprobe-solarish.yml"
-      - ".github/solarish-leg/**"
-      # check_run_retention.py (test_run_retention.py) reads every workflow
-      # and action: no upload outlives a day, no product bytes in a cache.
-      - ".github/workflows/**"
-      - ".github/actions/**"
-  push:
-    branches: [main]
-    paths:
-      - "release-contract/**"
-      - ".github/workflows/release-contract.yml"
-      - ".github/workflows/e2e.yml"
-      - ".github/scripts/**"
-      - ".github/workflows/agent-packages.yml"
-      - ".github/workflows/external-e2e.yml"
-      - ".github/workflows/validate-release-doorbell.yml"
-      - ".github/workflows/libprobe-solarish.yml"
-      - ".github/solarish-leg/**"
-      # check_run_retention.py (test_run_retention.py) reads every workflow
-      # and action: no upload outlives a day, no product bytes in a cache.
-      - ".github/workflows/**"
-      - ".github/actions/**"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -9,13 +9,17 @@
 # e2e.yml's; move them together.
 name: Upgrade leg self-test
 
+# quick.yml calls it for the jobs that need no guest, when a pull request touches
+# what they read (.github/select); ci.yml, on a promotion, for all of them. By
+# hand, on any branch: gh workflow run upgrade-leg-selftest.yml --ref <branch>.
 on:
+  workflow_call:
+    inputs:
+      guests:
+        description: Also run the jobs that boot a guest.
+        type: boolean
+        default: true
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/upgrade-leg-selftest.yml'
-      - '.github/upgrade-leg/**'
-      - '.github/actions/qemu-vm/**'
 
 permissions:
   contents: read
@@ -43,6 +47,8 @@ jobs:
 
   guest:
     name: ${{ matrix.guest }} ${{ matrix.arch }}
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
@@ -144,6 +150,8 @@ jobs:
   # The guests of the qemu-vm action: a directory goes in, two come back.
   qemu-vm:
     name: qemu-vm rocky
+    # A call says so; a run started by hand has no such input.
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.guests }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
