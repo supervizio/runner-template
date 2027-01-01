@@ -10,21 +10,12 @@
 # that PID 1 is the expected init and that its service manager answers.
 name: QEMU VM self-test
 
+# quick.yml calls it when a pull request touches what it reads (.github/select),
+# ci.yml on every promotion. By hand, on any branch:
+# gh workflow run qemu-vm-selftest.yml --ref <branch>.
 on:
+  workflow_call:
   workflow_dispatch:
-  # workflow_dispatch alone made this unrunnable: dispatching requires the file
-  # to exist on the DEFAULT branch, so a self-test that only lives on a feature
-  # branch can never be triggered — and this one never had a single run.
-  #
-  # Scoped to its own files, so it fires when the action, its resolver, the keys
-  # it verifies with, or the test changes, and stays silent otherwise. Cheap on
-  # a public repo, and it can live here permanently instead of being added and
-  # reverted around each attempt.
-  push:
-    paths:
-      - '.github/workflows/qemu-vm-selftest.yml'
-      - '.github/actions/qemu-vm/**'
-      - '.github/keys/**'
 
 permissions:
   contents: read

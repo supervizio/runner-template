@@ -32,6 +32,8 @@ on:
   # until it reached the default branch -- the trap that left qemu-vm-selftest
   # with zero runs for its whole life.
   push:
+    # On a working branch only: develop, main and a promotion would repeat it.
+    branches-ignore: [develop, main, 'promote/**']
     paths:
       - '.github/workflows/dinit-container-proof.yml'
 

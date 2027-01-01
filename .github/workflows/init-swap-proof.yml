@@ -96,6 +96,8 @@ name: Init-swap proof
 on:
   workflow_dispatch:
   push:
+    # On a working branch only: develop, main and a promotion would repeat it.
+    branches-ignore: [develop, main, 'promote/**']
     paths:
       - '.github/workflows/init-swap-proof.yml'
 

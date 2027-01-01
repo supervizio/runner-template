@@ -6,11 +6,9 @@ on:
     paths:
       - '.devcontainer/images/**'
       - '.github/workflows/docker-images.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - '.devcontainer/images/**'
-      - '.github/workflows/docker-images.yml'
+  # ci.yml, on a promotion: builds both architectures and publishes nothing
+  # (github.event_name is then the caller's, pull_request).
+  workflow_call:
   schedule:
     # Daily build at 4:00 AM UTC
     - cron: '0 4 * * *'
@@ -20,7 +18,8 @@ on:
 
 # Cancel in-progress runs when a new run is triggered
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # By its own name: called, github.workflow is the caller's.
+  group: docker-images-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -46,6 +45,7 @@ jobs:
           - platform: linux/arm64
             runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
 
     steps:
       # OCI reference names must be lowercase, but github.repository keeps the

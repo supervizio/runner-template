@@ -1,0 +1,127 @@
+# Pull requests to develop. It starts when one is marked ready, never on a push:
+# https://github.com/kodflow/post-commit/blob/main/flow/README.md
+#
+# .github/select says which jobs a change reaches; in doubt, all of them. The
+# parts of the self-tests that boot a guest are ci.yml's, once, at the promotion.
+#
+# Nothing private is read here, nor in ci.yml: the lanes that work for the private
+# repositories are started by them, and always run what main holds.
+name: Quick
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    # On a draft only the summary runs, and it is red.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.select.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        uses: kodflow/post-commit/select@b735e1e52025984ef62ab125936cb32145f6f1a8 # 2026-12-29
+        with:
+          table: .github/select
+
+  # Always due: what holds the two lanes, the table and the sweeps together.
+  lanes:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'lanes') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check-lanes.py
+
+  addresses:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'addresses') }}
+    uses: ./.github/workflows/private-addresses.yml
+
+  contract:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'contract') }}
+    uses: ./.github/workflows/release-contract.yml
+
+  bsd-leg:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'bsd-leg') }}
+    uses: ./.github/workflows/bsd-leg-selftest.yml
+    with:
+      guests: false
+
+  e2e-plan:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'e2e-plan') }}
+    uses: ./.github/workflows/libprobe-e2e-plan-selftest.yml
+    with:
+      guests: false
+
+  system-truth:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'system-truth') }}
+    uses: ./.github/workflows/libprobe-system-truth-selftest.yml
+
+  probe-evidence:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'probe-evidence') }}
+    uses: ./.github/workflows/probe-evidence-selftest.yml
+    with:
+      guests: false
+
+  upgrade-leg:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'upgrade-leg') }}
+    uses: ./.github/workflows/upgrade-leg-selftest.yml
+    with:
+      guests: false
+
+  qemu-vm:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'qemu-vm') }}
+    uses: ./.github/workflows/qemu-vm-selftest.yml
+
+  image-lint:
+    needs: [select]
+    if: ${{ contains(fromJSON(needs.select.outputs.jobs), 'image-lint') }}
+    uses: ./.github/workflows/image-lint.yml
+
+  ci-develop:
+    if: always()
+    needs: [select, lanes, addresses, contract, bsd-leg, e2e-plan, system-truth, probe-evidence, upgrade-leg, qemu-vm, image-lint]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: the pull request is not a draft
+        if: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "::error::a draft is not checked: mark it ready"
+          exit 1
+      # A job may be skipped only when the selection left it out.
+      - name: every job that was due succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          DUE: ${{ needs.select.outputs.jobs }}
+        run: |
+          jq -e --argjson due "$DUE" '
+            .select.result == "success" and ($due | length > 0)
+            and ($due - keys == [])
+            and (to_entries | all(.[]; .value.result == "success"
+              or (.value.result == "skipped" and .key != "select" and (.key | IN($due[]) | not))))' <<< "$NEEDS"

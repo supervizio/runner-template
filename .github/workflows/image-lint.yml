@@ -1,0 +1,33 @@
+# The cheap half of the development image: its Dockerfile, scripts and
+# configuration files, read and not built. quick.yml calls it when a pull request
+# touches them (.github/select), ci.yml on every promotion, where the image is also
+# built (docker-images.yml).
+name: Image lint
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install hadolint
+        env:
+          VERSION: v2.20.0
+          SHA256: dd80566ef40c34262073b2a01cef83e1d7c7aabafcc389723cc8e2d8a1688c3a
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/$VERSION/hadolint-linux-x86_64"
+          echo "$SHA256  $RUNNER_TEMP/bin/hadolint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/hadolint"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: bash .github/scripts/check-image.sh
